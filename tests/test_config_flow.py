@@ -101,7 +101,7 @@ async def test_reconfigure_hosts_without_cloud(hass, cloud, entry):
     assert result["reason"] == "reconfigure_successful"
     assert entry.data["batteries"] == [BATTERIES[1]]
     assert cloud.logins == 0
-    assert cloud.calls == []
+    assert cloud.orders == []
 
 
 def field(result):

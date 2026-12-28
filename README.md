@@ -16,11 +16,14 @@ installations with a Power Hub, where the hub overrides local commands sent to t
 | Entity | Purpose |
 |---|---|
 | Mode | Auto, Self-consumption, TOU, Custom or ZENKI (AI) |
-| Custom mode power | Last discharge power set from HA, in W. Shows 0 until it is set here. A change made in the app is not seen here. Setting it does not change the mode. |
+| Custom mode power | Discharge power stored by Zendure, in W. Setting it does not change the mode. |
 | Mode code (diagnostic, disabled by default) | Raw value, with per-battery details: 0, 9, 10, 11 or 12 |
 
 - Names follow the language of HA (English or French); entity IDs are always in
   English and end with the system name, for example `number.hems_custom_mode_power_home`.
+- The custom mode power is read from the cloud at startup, when custom mode becomes active and after
+  an order. Another change made in the app is not seen here. If it cannot be read, the last known
+  value is shown, or 0. This read never signs in again, so it does not sign the app out.
 - The mode is read from the batteries every 10 s, without an account or Internet access.
 - After an order, HA waits up to 30 s for every battery to show the new mode. Otherwise the action
   fails with a message.
@@ -59,8 +62,8 @@ Home Assistant.
 
 Then restart, and add **Zendure Mode Switcher** in Settings > Devices & services. The batteries of the
 system are searched for on the network and suggested in a list. If one is missing, type its IP
-address (not the hub's). Reserving these addresses in your router is recommended; if they change,
-use **Reconfigure**.
+address (not the hub's). If a battery changes address later,
+HA follows it automatically; otherwise use **Reconfigure**.
 
 Home Assistant 2026.10 or later is required.
 
@@ -72,6 +75,17 @@ target:
   entity_id: select.hems_mode_home
 data:
   option: self_consumption  # or auto, tou, custom, zenki
+```
+
+To switch to custom mode at a given power, use the dedicated action. It sets the power first, so
+the previous one is never applied by the switch:
+
+```yaml
+action: zendure_mode_switcher.set_custom_mode
+target:
+  entity_id: select.hems_mode_home
+data:
+  power: 300
 ```
 
 ## Check access without Home Assistant

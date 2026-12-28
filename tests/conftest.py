@@ -62,6 +62,11 @@ class FakeCloud:
         self.local_methods: set[str] = set()
 
     @property
+    def orders(self) -> list[tuple[str, dict]]:
+        """Requests, except the reads of the state."""
+        return [call for call in self.calls if call[0] != "hems/system/detail"]
+
+    @property
     def submits(self) -> list[dict]:
         return [body for path, body in self.calls if path == "hems/system/submit"]
 

@@ -1,0 +1,15 @@
+set_custom_mode:
+  target:
+    entity:
+      integration: zendure_mode_switcher
+      domain: select
+  fields:
+    power:
+      required: true
+      example: 300
+      selector:
+        number:
+          min: 0
+          max: 10000
+          unit_of_measurement: W
+          mode: box

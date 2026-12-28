@@ -17,11 +17,15 @@ envoyées aux batteries sont annulées par le hub.
 | Entité | Rôle |
 |---|---|
 | Mode | Auto, Autoconsommation, TOU, Perso ou ZENKI (IA) |
-| Puissance du mode perso | Dernière puissance de décharge réglée depuis HA, en W. Affiche 0 tant qu'elle n'a pas été réglée ici. Un réglage fait dans l'app n'est pas vu ici. La régler ne change pas le mode. |
+| Puissance du mode perso | Puissance de décharge enregistrée par Zendure, en W. La régler ne change pas le mode. |
 | Code du mode (diagnostic, désactivé par défaut) | Valeur brute, avec le détail par batterie : 0, 9, 10, 11 ou 12 |
 
 - Les noms suivent la langue de HA (français ou anglais) ; les identifiants sont toujours en
   anglais et finissent par le nom du système, par exemple `number.hems_custom_mode_power_maison`.
+- La puissance du mode perso est lue dans le cloud au démarrage, au passage en mode perso et après un
+  ordre. Un autre réglage fait dans l'app n'est pas vu ici. Si elle est illisible, la dernière
+  valeur connue est affichée, ou 0. Cette lecture ne se reconnecte jamais : elle ne déconnecte pas
+  l'app.
 - Le mode est lu toutes les 10 s sur les batteries, sans compte ni Internet.
 - Après un ordre, HA attend jusqu'à 30 s que toutes les batteries affichent le nouveau mode.
   Sinon, l'action échoue avec un message.
@@ -61,8 +65,8 @@ Assistant.
 
 Redémarrer ensuite, puis ajouter **Zendure HEMS** dans Paramètres > Appareils et services. Les
 batteries du système sont cherchées sur le réseau et proposées dans une liste. S'il en manque une,
-saisir son adresse IP (pas celle du hub). Mieux vaut fixer ces adresses dans la box ; si elles
-changent, utiliser **Reconfigurer**.
+saisir son adresse IP (pas celle du hub). Si une batterie change d'adresse plus tard,
+HA la suit automatiquement ; sinon, utiliser **Reconfigurer**.
 
 Il faut Home Assistant 2026.10 ou plus récent.
 
@@ -74,6 +78,17 @@ target:
   entity_id: select.hems_mode_maison
 data:
   option: self_consumption  # ou auto, tou, custom, zenki
+```
+
+Pour passer en mode perso à une puissance précise, utiliser l'action dédiée. Elle règle d'abord la
+puissance, pour que le changement n'applique jamais l'ancienne :
+
+```yaml
+action: zendure_mode_switcher.set_custom_mode
+target:
+  entity_id: select.hems_mode_maison
+data:
+  power: 300
 ```
 
 ## Vérifier l'accès sans Home Assistant

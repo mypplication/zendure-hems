@@ -2,9 +2,10 @@
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import MODES
+from .const import DEFAULT_MAX_POWER, DOMAIN, MODES
 from .coordinator import HemsConfigEntry, HemsCoordinator
 from .entity import HemsEntity
 
@@ -37,3 +38,14 @@ class HemsModeSelect(HemsEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Change the mode."""
         await self.coordinator.async_set_mode(MODES[option])
+
+    async def async_set_custom_mode(self, power: int) -> None:
+        """Switch to custom mode at the given power."""
+        limit = self.coordinator.data.discharge_limit or DEFAULT_MAX_POWER
+        if power > limit:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="power_too_high",
+                translation_placeholders={"power": str(power), "limit": str(limit)},
+            )
+        await self.coordinator.async_set_custom_mode(power)

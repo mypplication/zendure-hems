@@ -14,7 +14,15 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .client import ApiError, AuthError, LocalBattery, LocalError, Session, ZendureHemsApi
+from .client import (
+    MODE_CUSTOM,
+    ApiError,
+    AuthError,
+    LocalBattery,
+    LocalError,
+    Session,
+    ZendureHemsApi,
+)
 from .const import (
     CONF_BASE_URL,
     CONF_BATTERIES,
@@ -58,7 +66,7 @@ class LocalState:
 
 
 class HemsCoordinator(DataUpdateCoordinator[LocalState]):
-    """A HEMS system. Polling never contacts the cloud."""
+    """A HEMS system. The mode is polled locally, never through the cloud."""
 
     config_entry: HemsConfigEntry
 
@@ -74,6 +82,10 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
         ]
         self.api = ZendureHemsApi(http, Session(entry.data[CONF_TOKEN], entry.data[CONF_BASE_URL]))
         self._order_lock = asyncio.Lock()
+        # Custom mode power stored by Zendure, None until it is read.
+        self.custom_power: int | None = None
+        self._power_requested = False
+        self._last_mode: int | None = None
 
     async def _async_update_data(self) -> LocalState:
         results = await asyncio.gather(
@@ -94,7 +106,35 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
                 limit = result.discharge_limit or limit
         if all(mode is None for mode in modes.values()):
             raise UpdateFailed("No battery of the system answers")
-        return LocalState(modes, limit)
+        state = LocalState(modes, limit)
+        self._follow_mode(state.mode)
+        return state
+
+    def _follow_mode(self, mode: int | None) -> None:
+        """Read the custom mode power at startup and whenever this mode becomes active."""
+        entered = mode == MODE_CUSTOM and self._last_mode != MODE_CUSTOM
+        if mode is not None:
+            self._last_mode = mode
+        if entered or not self._power_requested:
+            self._power_requested = True
+            self.config_entry.async_create_background_task(
+                self.hass, self._read_custom_power(), f"{DOMAIN} custom power"
+            )
+
+    async def _read_custom_power(self) -> None:
+        """Best effort: never signs in again, which could sign the phone app out."""
+        async with self._order_lock:
+            try:
+                state = await self.api.state(self.system_id)
+            except ApiError as err:
+                _LOGGER.debug("Cannot read the custom mode power: %s", err)
+                return
+            self._set_known_power(state.base_power)
+
+    def _set_known_power(self, power: int | None) -> None:
+        if power is not None and power != self.custom_power:
+            self.custom_power = power
+            self.async_update_listeners()
 
     async def _cloud[T](self, call: Callable[[], Awaitable[T]]) -> T:
         """Run a cloud call, signing in again once if needed."""
@@ -120,24 +160,36 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
     async def async_set_mode(self, mode: int) -> None:
         """Change the mode through the cloud, then wait for the batteries to show it."""
         async with self._order_lock:
-            await self._cloud(lambda: self.api.set_mode(self.system_id, mode))
-            for attempt in range(CONFIRM_ATTEMPTS):
-                if attempt:
-                    await asyncio.sleep(CONFIRM_DELAY_S)
-                await self.async_refresh()
-                if self.last_update_success and self.data.confirms(mode):
-                    return
+            await self._send_mode(mode)
+
+    async def async_set_custom_power(self, power: int) -> None:
+        """Set the custom mode power, without changing the mode."""
+        async with self._order_lock:
+            await self._send_power(power)
+
+    async def async_set_custom_mode(self, power: int) -> None:
+        """Set the power, then switch to custom mode: the previous power is never applied."""
+        async with self._order_lock:
+            await self._send_power(power)
+            await self._send_mode(MODE_CUSTOM)
+
+    async def _send_mode(self, mode: int) -> None:
+        await self._cloud(lambda: self.api.set_mode(self.system_id, mode))
+        for attempt in range(CONFIRM_ATTEMPTS):
+            if attempt:
+                await asyncio.sleep(CONFIRM_DELAY_S)
+            await self.async_refresh()
+            if self.last_update_success and self.data.confirms(mode):
+                return
         raise _error("mode_not_confirmed")
 
-    async def async_set_custom_power(self, power: int) -> int:
-        """Set the custom mode power and return the one read back from the cloud."""
-        async with self._order_lock:
-            # Read just before: the schedule may have been changed in the app.
-            before = await self._cloud(lambda: self.api.state(self.system_id))
-            await self._cloud(
-                lambda: self.api.set_custom_power(self.system_id, power, before.base_load)
-            )
-            after = await self._cloud(lambda: self.api.state(self.system_id))
+    async def _send_power(self, power: int) -> None:
+        # Read just before: the schedule may have been changed in the app.
+        before = await self._cloud(lambda: self.api.state(self.system_id))
+        await self._cloud(
+            lambda: self.api.set_custom_power(self.system_id, power, before.base_load)
+        )
+        after = await self._cloud(lambda: self.api.state(self.system_id))
+        self._set_known_power(after.base_power)
         if after.base_power != power:
             raise _error("power_not_applied", actual=str(after.base_power), expected=str(power))
-        return power

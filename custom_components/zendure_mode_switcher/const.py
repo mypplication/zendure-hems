@@ -13,6 +13,9 @@ CONF_BASE_URL = "base_url"
 CONF_BATTERIES = "batteries"
 CONF_SERIAL = "serial"
 
+SERVICE_SET_CUSTOM_MODE = "set_custom_mode"
+ATTR_POWER = "power"
+
 SCAN_INTERVAL = timedelta(seconds=10)
 
 # After an order, the batteries show the new mode within a few seconds.

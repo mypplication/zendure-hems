@@ -1,11 +1,13 @@
 """Entities, orders and signing in again."""
 
 import pytest
+import voluptuous as vol
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.core import State
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant_custom_component.common import mock_restore_cache_with_extra_data
 
+from custom_components.zendure_mode_switcher.const import DOMAIN
 from custom_components.zendure_mode_switcher.sensor import HemsRawMode
 
 from .conftest import LEFT, RIGHT, SYSTEM
@@ -38,7 +40,7 @@ async def set_power(hass, value):
     )
 
 
-async def test_start_poll_and_stop_never_use_the_cloud(hass, cloud, entry):
+async def test_start_poll_and_stop_send_no_order(hass, cloud, entry):
     await setup(hass, entry)
     assert hass.states.get(MODE).state == "tou"
     assert hass.states.get(POWER).attributes["max"] == 5000
@@ -48,7 +50,7 @@ async def test_start_poll_and_stop_never_use_the_cloud(hass, cloud, entry):
     await hass.async_block_till_done()
     assert hass.states.get(MODE).state == "self_consumption"
     assert await hass.config_entries.async_unload(entry.entry_id)
-    assert cloud.calls == []
+    assert cloud.calls == [("hems/system/detail", {"id": SYSTEM})]  # power, read once
     assert cloud.logins == 0
     assert cloud.local_methods == {"HEMS.GetConfig"}
 
@@ -61,7 +63,7 @@ async def test_mode_sends_same_body_as_app(hass, cloud, entry, option, code):
     cloud.modes = dict.fromkeys(cloud.modes, 11 if code != 11 else 10)
     await setup(hass, entry)
     await choose(hass, option)
-    assert cloud.calls == [("hems/system/submit", {"checkMode": code, "id": SYSTEM})]
+    assert cloud.orders == [("hems/system/submit", {"checkMode": code, "id": SYSTEM})]
     assert hass.states.get(MODE).state == option
     assert cloud.local_methods == {"HEMS.GetConfig"}
 
@@ -132,7 +134,7 @@ async def test_power_not_applied_raises(hass, cloud, entry):
     cloud.apply = False
     with pytest.raises(HomeAssistantError, match="100 W instead of 200 W"):
         await set_power(hass, 200)
-    assert hass.states.get(POWER).state == "0"
+    assert hass.states.get(POWER).state == "100"
 
 
 async def test_power_is_restored(hass, cloud, entry):
@@ -143,17 +145,18 @@ async def test_power_is_restored(hass, cloud, entry):
         "native_step": 1,
         "native_unit_of_measurement": "W",
     }
+    cloud.token = "other"  # the cloud cannot be read
     mock_restore_cache_with_extra_data(hass, [(State(POWER, "150"), extra)])
     await setup(hass, entry)
     assert hass.states.get(POWER).state == "150"
-    assert cloud.calls == []
+    assert cloud.orders == []
 
 
 async def test_negative_power_is_refused(hass, cloud, entry):
     await setup(hass, entry)
     with pytest.raises(ServiceValidationError):
         await set_power(hass, -100)
-    assert cloud.calls == []
+    assert cloud.orders == []
 
 
 async def test_refused_order_raises(hass, cloud, entry):
@@ -194,6 +197,65 @@ async def test_unknown_power_from_older_version_becomes_zero(hass, cloud, entry)
         "native_step": 1,
         "native_unit_of_measurement": "W",
     }
+    cloud.token = "other"
     mock_restore_cache_with_extra_data(hass, [(State(POWER, "unknown"), extra)])
     await setup(hass, entry)
     assert hass.states.get(POWER).state == "0"
+
+
+async def test_power_is_read_when_custom_mode_starts(hass, cloud, entry):
+    await setup(hass, entry)
+    assert hass.states.get(POWER).state == "100"
+    cloud.detail["basePower"] = 300  # changed in the app, then switched to custom mode
+    cloud.modes = {LEFT: 11, RIGHT: 11}
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(POWER).state == "300"
+    reads = len(cloud.calls)
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(cloud.calls) == reads
+    assert cloud.orders == []
+
+
+async def test_reading_the_power_never_signs_in(hass, cloud, entry):
+    cloud.token = "other"
+    await setup(hass, entry)
+    assert cloud.logins == 0
+    assert hass.states.get(MODE).state == "tou"
+    assert hass.states.get(POWER).state == "0"
+    assert not hass.config_entries.flow.async_progress()
+
+
+async def custom_mode(hass, power):
+    await hass.services.async_call(
+        DOMAIN, "set_custom_mode", {"entity_id": MODE, "power": power}, blocking=True
+    )
+
+
+async def test_custom_mode_action_sets_power_first(hass, cloud, entry):
+    await setup(hass, entry)
+    cloud.detail["baseLoad"] = "[1]"
+    await custom_mode(hass, 250)
+    assert cloud.submits == [
+        {"baseLoad": "[1]", "basePower": 250, "id": SYSTEM},
+        {"checkMode": 11, "id": SYSTEM},
+    ]
+    assert hass.states.get(MODE).state == "custom"
+    assert hass.states.get(POWER).state == "250"
+
+
+async def test_custom_mode_action_keeps_mode_if_power_fails(hass, cloud, entry):
+    await setup(hass, entry)
+    cloud.apply = False
+    with pytest.raises(HomeAssistantError, match="instead of 250 W"):
+        await custom_mode(hass, 250)
+    assert [body for body in cloud.submits if "checkMode" in body] == []
+
+
+@pytest.mark.parametrize("power", [-1, 5001])
+async def test_custom_mode_action_checks_the_power(hass, cloud, entry, power):
+    await setup(hass, entry)
+    with pytest.raises((ServiceValidationError, vol.Invalid)):
+        await custom_mode(hass, power)
+    assert cloud.orders == []

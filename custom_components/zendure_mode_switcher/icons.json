@@ -1,0 +1,7 @@
+{
+  "services": {
+    "set_custom_mode": {
+      "service": "mdi:battery-arrow-down"
+    }
+  }
+}

@@ -18,6 +18,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .client import ApiError, AuthError, LocalBattery, LocalError, ZendureHemsApi
 from .const import (
@@ -146,6 +147,33 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(schema, user_input or found),
             errors=errors,
         )
+
+    async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
+        """Follow a configured battery that moved to another address."""
+        serial, host = discovery_info.properties.get("sn"), discovery_info.host
+        for entry in self._async_current_entries(include_ignore=False):
+            batteries = entry.data[CONF_BATTERIES]
+            known = next((item for item in batteries if item[CONF_SERIAL] == serial), None)
+            if known is None:
+                continue
+            if known[CONF_HOST] == host:
+                break
+            # The announcement alone is not trusted: the battery has to confirm it.
+            found, errors = await self._find([host], entry.data[CONF_SYSTEM_ID])
+            if errors or found[0][CONF_SERIAL] != serial:
+                break
+            self.hass.config_entries.async_update_entry(
+                entry,
+                data={
+                    **entry.data,
+                    CONF_BATTERIES: [found[0] if item is known else item for item in batteries],
+                },
+            )
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            break
+        else:
+            return self.async_abort(reason="not_configured")
+        return self.async_abort(reason="already_configured")
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None

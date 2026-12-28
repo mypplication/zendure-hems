@@ -22,9 +22,10 @@ async def async_setup_entry(
 
 
 class HemsCustomPower(HemsEntity, RestoreNumber):
-    """Last custom mode power set from HA.
+    """Custom mode power stored by Zendure.
 
-    The batteries do not report it: a change made in the app is not seen here.
+    The batteries do not report it. It is read from the cloud at startup, when custom mode
+    becomes active and after an order: another change made in the app is not seen here.
     """
 
     _attr_device_class = NumberDeviceClass.POWER
@@ -32,24 +33,29 @@ class HemsCustomPower(HemsEntity, RestoreNumber):
     _attr_mode = NumberMode.BOX
     _attr_native_min_value = 0  # the effect of a negative value is unverified
     _attr_native_step = 1
-    _attr_native_value = 0  # shown until a power is set from HA, never sent by itself
 
     def __init__(self, coordinator: HemsCoordinator) -> None:
         super().__init__(coordinator, "custom_power", "number.custom_mode_power")
+        self._restored: float = 0  # shown until the real value is known, never sent
 
     @property
     def native_max_value(self) -> float:
         """Discharge limit set in the app."""
         return self.coordinator.data.discharge_limit or DEFAULT_MAX_POWER
 
+    @property
+    def native_value(self) -> float:
+        """Known power, otherwise the one shown before the restart."""
+        power = self.coordinator.custom_power
+        return self._restored if power is None else power
+
     async def async_added_to_hass(self) -> None:
         """Restore the last known value."""
         await super().async_added_to_hass()
         last = await self.async_get_last_number_data()
         if last and last.native_value is not None:
-            self._attr_native_value = last.native_value
+            self._restored = last.native_value
 
     async def async_set_native_value(self, value: float) -> None:
         """Send the power."""
-        self._attr_native_value = await self.coordinator.async_set_custom_power(int(value))
-        self.async_write_ha_state()
+        await self.coordinator.async_set_custom_power(int(value))

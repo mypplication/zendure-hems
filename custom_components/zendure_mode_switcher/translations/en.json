@@ -48,7 +48,8 @@
     "abort": {
       "already_configured": "This system is already configured",
       "reauth_successful": "Signed in again",
-      "reconfigure_successful": "Addresses updated"
+      "reconfigure_successful": "Addresses updated",
+      "not_configured": "Set up the integration first"
     }
   },
   "entity": {
@@ -87,6 +88,21 @@
     },
     "power_not_applied": {
       "message": "Zendure reports {actual} W instead of {expected} W"
+    },
+    "power_too_high": {
+      "message": "The power {power} W is above the {limit} W limit of the system"
+    }
+  },
+  "services": {
+    "set_custom_mode": {
+      "name": "Switch to custom mode",
+      "description": "Sets the discharge power, then switches to custom mode, so that the previous power is never applied.",
+      "fields": {
+        "power": {
+          "name": "Power",
+          "description": "Discharge power, in W. 0 stops the discharge."
+        }
+      }
     }
   }
 }
