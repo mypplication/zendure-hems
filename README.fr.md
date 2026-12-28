@@ -82,6 +82,11 @@ Lecture seule, aucun ordre envoyé :
 python3 -m venv .venv && .venv/bin/pip install aiohttp && .venv/bin/python tools/read_mode.py
 ```
 
+## Versions
+
+Actions > **Release** > Run workflow, puis choisir `patch`, `minor` ou `major`. Les contrôles sont
+lancés, puis la version est mise à jour, étiquetée et publiée avec l'archive utilisée par HACS.
+
 ## Développement
 
 ```bash
@@ -92,3 +97,5 @@ pip install -r requirements-test.txt && pytest
 
 Apache 2.0. Le client et la signature des requêtes viennent de
 [Ebenhoeh80/zendure_cloud](https://github.com/Ebenhoeh80/zendure_cloud) (Apache 2.0), modifiés.
+
+L'icône reprend le logo de Zendure, qui appartient à Zendure.

@@ -80,6 +80,11 @@ Read-only, no order is sent:
 python3 -m venv .venv && .venv/bin/pip install aiohttp && .venv/bin/python tools/read_mode.py
 ```
 
+## Releases
+
+Actions > **Release** > Run workflow, then choose `patch`, `minor` or `major`. The workflow runs
+the checks, updates the version, creates the tag and publishes the archive used by HACS.
+
 ## Development
 
 ```bash
@@ -90,3 +95,5 @@ pip install -r requirements-test.txt && pytest
 
 Apache 2.0. The client and the request signature come from
 [Ebenhoeh80/zendure_cloud](https://github.com/Ebenhoeh80/zendure_cloud) (Apache 2.0), modified.
+
+The icon is based on the Zendure logo, which belongs to Zendure.

@@ -18,7 +18,7 @@ class HemsEntity(CoordinatorEntity[HemsCoordinator]):
         self._attr_unique_id = f"{coordinator.system_id}_{key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, str(coordinator.system_id))},
-            name=coordinator.config_entry.title,
+            name=coordinator.config_entry.title.strip(),
             manufacturer="Zendure",
             model="HEMS",
             entry_type=DeviceEntryType.SERVICE,

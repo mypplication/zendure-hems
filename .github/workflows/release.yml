@@ -1,0 +1,53 @@
+name: Release
+
+# Actions > Release > Run workflow: bumps the version, tags it and publishes it.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Part of the version to increase
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      BUMP: ${{ inputs.bump }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Bump the version
+        run: echo "VERSION=$(python3 tools/bump_version.py "$BUMP")" >> "$GITHUB_ENV"
+      - name: Write the notes
+        run: |
+          last=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          git log --no-merges --format='- %s' ${last:+"$last..HEAD"} > "$RUNNER_TEMP/notes.md"
+      - name: Build the archive used by HACS
+        run: |
+          cd custom_components/zendure_mode_switcher
+          zip -r "$RUNNER_TEMP/zendure_mode_switcher.zip" .
+      - name: Commit, tag and publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: release v$VERSION"
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:main "v$VERSION"
+          gh release create "v$VERSION" "$RUNNER_TEMP/zendure_mode_switcher.zip" \
+            --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"

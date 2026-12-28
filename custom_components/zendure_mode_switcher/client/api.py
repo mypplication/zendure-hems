@@ -157,7 +157,7 @@ class ZendureHemsApi:
         data = await self._call(PATH_LIST, {"pageNum": 1, "pageSize": 50})
         items = data.get("records") if isinstance(data, dict) else data
         return {
-            int(item["id"]): str(item.get("name") or item["id"])
+            int(item["id"]): str(item.get("name") or item["id"]).strip()
             for item in items or []
             if isinstance(item, dict) and _int(item.get("id")) is not None
         }
