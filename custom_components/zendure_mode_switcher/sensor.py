@@ -22,6 +22,7 @@ class HemsRawMode(HemsEntity, SensorEntity):
     """Raw mode code, with per-battery details."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator: HemsCoordinator) -> None:
         super().__init__(coordinator, "mode_code")

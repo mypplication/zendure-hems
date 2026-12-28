@@ -32,6 +32,7 @@ class HemsCustomPower(HemsEntity, RestoreNumber):
     _attr_mode = NumberMode.BOX
     _attr_native_min_value = 0  # the effect of a negative value is unverified
     _attr_native_step = 1
+    _attr_native_value = 0  # shown until a power is set from HA, never sent by itself
 
     def __init__(self, coordinator: HemsCoordinator) -> None:
         super().__init__(coordinator, "custom_power")
@@ -44,7 +45,8 @@ class HemsCustomPower(HemsEntity, RestoreNumber):
     async def async_added_to_hass(self) -> None:
         """Restore the last known value."""
         await super().async_added_to_hass()
-        if last := await self.async_get_last_number_data():
+        last = await self.async_get_last_number_data()
+        if last and last.native_value is not None:
             self._attr_native_value = last.native_value
 
     async def async_set_native_value(self, value: float) -> None:

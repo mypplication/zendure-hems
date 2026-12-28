@@ -6,11 +6,19 @@ from homeassistant.core import State
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant_custom_component.common import mock_restore_cache_with_extra_data
 
+from custom_components.zendure_mode_switcher.sensor import HemsRawMode
+
 from .conftest import LEFT, RIGHT, SYSTEM
 
 MODE = "select.home_mode"
 POWER = "number.home_custom_mode_power"
 CODE = "sensor.home_mode_code"
+
+
+@pytest.fixture(autouse=True)
+def _all_entities(monkeypatch):
+    """Enable the entities that are disabled by default."""
+    monkeypatch.setattr(HemsRawMode, "_attr_entity_registry_enabled_default", True)
 
 
 async def setup(hass, entry):
@@ -124,7 +132,7 @@ async def test_power_not_applied_raises(hass, cloud, entry):
     cloud.apply = False
     with pytest.raises(HomeAssistantError, match="100 W instead of 200 W"):
         await set_power(hass, 200)
-    assert hass.states.get(POWER).state == "unknown"
+    assert hass.states.get(POWER).state == "0"
 
 
 async def test_power_is_restored(hass, cloud, entry):
@@ -176,3 +184,16 @@ async def test_bad_password_starts_reauth(hass, cloud, entry):
         SOURCE_REAUTH
     ]
     assert hass.states.get(MODE).state == "tou"  # local reading goes on
+
+
+async def test_unknown_power_from_older_version_becomes_zero(hass, cloud, entry):
+    extra = {
+        "native_value": None,
+        "native_min_value": 0,
+        "native_max_value": 5000,
+        "native_step": 1,
+        "native_unit_of_measurement": "W",
+    }
+    mock_restore_cache_with_extra_data(hass, [(State(POWER, "unknown"), extra)])
+    await setup(hass, entry)
+    assert hass.states.get(POWER).state == "0"

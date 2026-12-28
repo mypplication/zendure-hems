@@ -16,8 +16,8 @@ installations with a Power Hub, where the hub overrides local commands sent to t
 | Entity | Purpose |
 |---|---|
 | Mode | Auto, Self-consumption, TOU, Custom or ZENKI (AI) |
-| Custom mode power | Last discharge power set from HA, in W. A change made in the app is not seen here. Setting it does not change the mode. |
-| Mode code (diagnostic) | Raw value, with per-battery details: 0, 9, 10, 11 or 12 |
+| Custom mode power | Last discharge power set from HA, in W. Shows 0 until it is set here. A change made in the app is not seen here. Setting it does not change the mode. |
+| Mode code (diagnostic, disabled by default) | Raw value, with per-battery details: 0, 9, 10, 11 or 12 |
 
 - The mode is read from the batteries every 10 s, without an account or Internet access.
 - After an order, HA waits up to 30 s for every battery to show the new mode. Otherwise the action

@@ -17,8 +17,8 @@ envoyées aux batteries sont annulées par le hub.
 | Entité | Rôle |
 |---|---|
 | Mode | Auto, Autoconsommation, TOU, Perso ou ZENKI (IA) |
-| Puissance du mode perso | Dernière puissance de décharge réglée depuis HA, en W. Un réglage fait dans l'app n'est pas vu ici. La régler ne change pas le mode. |
-| Code du mode (diagnostic) | Valeur brute, avec le détail par batterie : 0, 9, 10, 11 ou 12 |
+| Puissance du mode perso | Dernière puissance de décharge réglée depuis HA, en W. Affiche 0 tant qu'elle n'a pas été réglée ici. Un réglage fait dans l'app n'est pas vu ici. La régler ne change pas le mode. |
+| Code du mode (diagnostic, désactivé par défaut) | Valeur brute, avec le détail par batterie : 0, 9, 10, 11 ou 12 |
 
 - Le mode est lu toutes les 10 s sur les batteries, sans compte ni Internet.
 - Après un ordre, HA attend jusqu'à 30 s que toutes les batteries affichent le nouveau mode.
