@@ -40,7 +40,9 @@ async def test_start_poll_and_stop_never_send_orders(hass, cloud, entry):
     assert cloud.logins == 0
 
 
-@pytest.mark.parametrize(("option", "code"), [("self_consumption", 9), ("tou", 10), ("custom", 11)])
+@pytest.mark.parametrize(
+    ("option", "code"), [("self_consumption", 9), ("tou", 10), ("custom", 11), ("zenki", 12)]
+)
 async def test_mode_sends_same_body_as_app(hass, cloud, entry, option, code):
     cloud.detail["checkMode"] = 11 if code != 11 else 10
     await setup(hass, entry)
@@ -57,10 +59,10 @@ async def test_state_is_what_the_cloud_returns(hass, cloud, entry):
 
 
 async def test_unlisted_mode_is_unknown(hass, cloud, entry):
-    cloud.detail["checkMode"] = 12
+    cloud.detail["checkMode"] = 13
     await setup(hass, entry)
     assert hass.states.get(MODE).state == "unknown"
-    assert hass.states.get(CODE).state == "12"
+    assert hass.states.get(CODE).state == "13"
 
 
 async def test_power_keeps_schedule_changed_meanwhile(hass, cloud, entry):

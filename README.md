@@ -11,20 +11,21 @@ envoyées aux batteries sont annulées par le hub.
 
 | Entité | Rôle |
 |---|---|
-| Mode | Autoconsommation, TOU ou Perso |
+| Mode | Autoconsommation, TOU, Perso ou ZENKI (IA) |
 | Puissance du mode perso | Puissance de décharge en W. La régler ne change pas le mode. |
-| Code du mode (diagnostic) | Valeur brute du cloud : 9, 10, 11, ou 12 pour ZENKI |
+| Code du mode (diagnostic) | Valeur brute du cloud : 9, 10, 11 ou 12 |
 
 - Le mode affiché est toujours celui relu dans le cloud : après chaque ordre, puis toutes les 60 s.
 - Si le téléphone reprend la session du même compte, le mode s'affiche « inconnu » pendant 15 min
   au plus. Un ordre envoyé depuis HA passe quand même et reprend la session.
-- Un mode absent de la liste, comme ZENKI, s'affiche « inconnu ».
+- Un mode absent de la liste s'affiche « inconnu ».
 - Démarrer, arrêter ou recharger l'intégration n'envoie aucun ordre.
 - Les plages horaires du mode perso réglées dans l'app sont conservées.
 
 - Passer en mode perso applique tout de suite la dernière puissance enregistrée : régler la
   puissance d'abord, puis le mode.
-- L'app exige un compteur pour l'autoconsommation, et un tarif configuré pour le TOU. Faire ces
+- L'app exige un compteur pour l'autoconsommation, un tarif configuré pour le TOU,
+  et compteur, tarif et position du logement pour ZENKI. Faire ces
   réglages dans l'app avant d'utiliser ces modes ici.
 
 ## Compte
@@ -50,7 +51,7 @@ action: select.select_option
 target:
   entity_id: select.maison_mode
 data:
-  option: self_consumption  # ou tou, custom
+  option: self_consumption  # ou tou, custom, zenki
 ```
 
 ## Vérifier l'accès sans Home Assistant

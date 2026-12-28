@@ -31,7 +31,7 @@ class HemsModeSelect(HemsEntity, SelectEntity):
 
     @property
     def current_option(self) -> str | None:
-        """Mode actif, ou inconnu s'il n'est pas dans la liste (ZENKI par exemple)."""
+        """Mode actif, ou inconnu s'il n'est pas dans la liste."""
         return NAMES.get(self.coordinator.data.check_mode)
 
     async def async_select_option(self, option: str) -> None:

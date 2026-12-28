@@ -41,7 +41,8 @@
         "state": {
           "self_consumption": "Autoconsommation",
           "tou": "TOU",
-          "custom": "Perso"
+          "custom": "Perso",
+          "zenki": "ZENKI (IA)"
         }
       }
     },

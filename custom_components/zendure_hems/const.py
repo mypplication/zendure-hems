@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from .client import MODE_CUSTOM, MODE_SELF_CONSUMPTION, MODE_TOU
+from .client import MODE_CUSTOM, MODE_SELF_CONSUMPTION, MODE_TOU, MODE_ZENKI
 
 DOMAIN = "zendure_hems"
 
@@ -22,4 +22,5 @@ MODES = {
     "self_consumption": MODE_SELF_CONSUMPTION,
     "tou": MODE_TOU,
     "custom": MODE_CUSTOM,
+    "zenki": MODE_ZENKI,
 }
