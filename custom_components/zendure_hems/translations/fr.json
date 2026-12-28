@@ -39,6 +39,7 @@
       "mode": {
         "name": "Mode",
         "state": {
+          "auto": "Auto",
           "self_consumption": "Autoconsommation",
           "tou": "TOU",
           "custom": "Perso",

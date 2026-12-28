@@ -11,9 +11,9 @@ envoyées aux batteries sont annulées par le hub.
 
 | Entité | Rôle |
 |---|---|
-| Mode | Autoconsommation, TOU, Perso ou ZENKI (IA) |
+| Mode | Auto, Autoconsommation, TOU, Perso ou ZENKI (IA) |
 | Puissance du mode perso | Puissance de décharge en W. La régler ne change pas le mode. |
-| Code du mode (diagnostic) | Valeur brute du cloud : 9, 10, 11 ou 12 |
+| Code du mode (diagnostic) | Valeur brute du cloud : 0, 9, 10, 11 ou 12 |
 
 - Le mode affiché est toujours celui relu dans le cloud : après chaque ordre, puis toutes les 60 s.
 - Si le téléphone reprend la session du même compte, le mode s'affiche « inconnu » pendant 15 min
@@ -51,7 +51,7 @@ action: select.select_option
 target:
   entity_id: select.maison_mode
 data:
-  option: self_consumption  # ou tou, custom, zenki
+  option: self_consumption  # ou auto, tou, custom, zenki
 ```
 
 ## Vérifier l'accès sans Home Assistant

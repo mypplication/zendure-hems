@@ -33,6 +33,7 @@ PATH_DETAIL = "hems/system/detail"
 PATH_SUBMIT = "hems/system/submit"
 
 # Valeurs de `checkMode`, relevées dans le code de l'app 7.3.0.
+MODE_AUTO = 0
 MODE_SELF_CONSUMPTION = 9
 MODE_TOU = 10
 MODE_CUSTOM = 11

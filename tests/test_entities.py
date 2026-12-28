@@ -41,7 +41,8 @@ async def test_start_poll_and_stop_never_send_orders(hass, cloud, entry):
 
 
 @pytest.mark.parametrize(
-    ("option", "code"), [("self_consumption", 9), ("tou", 10), ("custom", 11), ("zenki", 12)]
+    ("option", "code"),
+    [("auto", 0), ("self_consumption", 9), ("tou", 10), ("custom", 11), ("zenki", 12)],
 )
 async def test_mode_sends_same_body_as_app(hass, cloud, entry, option, code):
     cloud.detail["checkMode"] = 11 if code != 11 else 10

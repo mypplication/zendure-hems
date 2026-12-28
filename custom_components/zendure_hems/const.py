@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from .client import MODE_CUSTOM, MODE_SELF_CONSUMPTION, MODE_TOU, MODE_ZENKI
+from .client import MODE_AUTO, MODE_CUSTOM, MODE_SELF_CONSUMPTION, MODE_TOU, MODE_ZENKI
 
 DOMAIN = "zendure_hems"
 
@@ -19,6 +19,7 @@ RELOGIN_MIN_S = 15 * 60
 DEFAULT_MAX_POWER = 800
 
 MODES = {
+    "auto": MODE_AUTO,
     "self_consumption": MODE_SELF_CONSUMPTION,
     "tou": MODE_TOU,
     "custom": MODE_CUSTOM,
