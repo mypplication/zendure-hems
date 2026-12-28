@@ -12,6 +12,8 @@ from custom_components.zendure_hems.const import DOMAIN
 LOGIN = "https://app.zendure.tech/v2/auth/app/token"
 BASE = "https://region.example/eu/"
 SYSTEM = 4242
+LEFT, RIGHT = "192.0.2.1", "192.0.2.2"
+BATTERIES = [{"host": LEFT, "serial": "SN-1"}, {"host": RIGHT, "serial": "SN-2"}]
 
 
 @pytest.fixture(autouse=True)
@@ -37,6 +39,11 @@ class FakeCloud:
         self.submit_code = 200
         self.apply = True
         self.calls: list[tuple[str, dict]] = []
+        # Batteries : mode affiché, ou None si elle ne répond pas.
+        self.modes: dict[str, int | None] = {LEFT: 10, RIGHT: 10}
+        self.local_system = SYSTEM
+        self.follow = True
+        self.local_methods: set[str] = set()
 
     @property
     def submits(self) -> list[dict]:
@@ -70,7 +77,25 @@ class FakeCloud:
         assert path == "hems/system/submit"
         if self.submit_code == 200 and self.apply:
             self.detail.update({k: v for k, v in body.items() if k != "id"})
+            if self.follow and "checkMode" in body:
+                self.modes = dict.fromkeys(self.modes, body["checkMode"])
         return reply(self.submit_code, SYSTEM)
+
+    async def battery(self, method, url, data) -> AiohttpClientMockResponse:
+        if self.modes[url.host] is None:
+            raise TimeoutError
+        serial = next(b["serial"] for b in BATTERIES if b["host"] == url.host)
+        if url.path == "/properties/report":
+            return AiohttpClientMockResponse(method, url, json={"sn": serial})
+        self.local_methods.add(data["method"])
+        assert data["sn"] == serial
+        content = {
+            "hemsId": self.local_system,
+            "modeType": self.modes[url.host],
+            "checkMode": 0,
+            "dischargeLimit": 5000,
+        }
+        return AiohttpClientMockResponse(method, url, json=content)
 
     def current_token(self) -> str:
         headers = self.mock.mock_calls[-1][3]
@@ -83,7 +108,15 @@ def cloud(aioclient_mock) -> FakeCloud:
     fake.mock = aioclient_mock
     for url in (LOGIN, *(f"{BASE}hems/system/{p}" for p in ("list", "detail", "submit"))):
         aioclient_mock.post(url, side_effect=fake.handle)
+    for host in (LEFT, RIGHT):
+        aioclient_mock.get(f"http://{host}/properties/report", side_effect=fake.battery)
+        aioclient_mock.post(f"http://{host}/rpc", side_effect=fake.battery)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def _no_delay(monkeypatch):
+    monkeypatch.setattr("custom_components.zendure_hems.coordinator.CONFIRM_DELAY_S", 0)
 
 
 @pytest.fixture
@@ -98,6 +131,7 @@ def entry(hass) -> MockConfigEntry:
             "token": "jeton-1",
             "base_url": BASE,
             "system_id": SYSTEM,
+            "batteries": BATTERIES,
         },
     )
     entry.add_to_hass(hass)

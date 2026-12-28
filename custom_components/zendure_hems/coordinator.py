@@ -1,35 +1,57 @@
-"""Lecture périodique du système et envoi des ordres."""
+"""Mode lu sur les batteries, ordres envoyés par le cloud."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
-from time import monotonic
+from dataclasses import dataclass
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .client import ApiError, AuthError, HemsState, Session, ZendureHemsApi
-from .const import CONF_BASE_URL, CONF_SYSTEM_ID, CONF_TOKEN, DOMAIN, RELOGIN_MIN_S, SCAN_INTERVAL
+from .client import ApiError, AuthError, LocalBattery, LocalError, Session, ZendureHemsApi
+from .const import (
+    CONF_BASE_URL,
+    CONF_BATTERIES,
+    CONF_SERIAL,
+    CONF_SYSTEM_ID,
+    CONF_TOKEN,
+    CONFIRM_ATTEMPTS,
+    CONFIRM_DELAY_S,
+    DOMAIN,
+    SCAN_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
-
-
-class SessionTakenError(ApiError):
-    """Session prise par un autre appareil, reconnexion différée."""
-
 
 type HemsConfigEntry = ConfigEntry[HemsCoordinator]
 
 
-class HemsCoordinator(DataUpdateCoordinator[HemsState]):
-    """Un système HEMS."""
+@dataclass(frozen=True)
+class LocalState:
+    """Mode de chaque batterie ; absent si elle ne répond pas."""
+
+    modes: dict[str, int | None]
+    discharge_limit: int | None
+
+    @property
+    def mode(self) -> int | None:
+        """Mode commun aux batteries qui répondent, inconnu si elles se contredisent."""
+        known = {mode for mode in self.modes.values() if mode is not None}
+        return known.pop() if len(known) == 1 else None
+
+    def confirms(self, mode: int) -> bool:
+        """Vrai si toutes les batteries répondent et affichent ce mode."""
+        return all(value == mode for value in self.modes.values())
+
+
+class HemsCoordinator(DataUpdateCoordinator[LocalState]):
+    """Un système HEMS. La lecture périodique ne contacte jamais le cloud."""
 
     config_entry: HemsConfigEntry
 
@@ -38,73 +60,79 @@ class HemsCoordinator(DataUpdateCoordinator[HemsState]):
             hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=SCAN_INTERVAL
         )
         self.system_id: int = entry.data[CONF_SYSTEM_ID]
-        self.api = ZendureHemsApi(
-            async_get_clientsession(hass),
-            Session(entry.data[CONF_TOKEN], entry.data[CONF_BASE_URL]),
-        )
-        self._login_lock = asyncio.Lock()
-        self._last_login: float | None = None
+        http = async_get_clientsession(hass)
+        self.batteries = [
+            LocalBattery(http, item[CONF_HOST], item[CONF_SERIAL])
+            for item in entry.data[CONF_BATTERIES]
+        ]
+        self.api = ZendureHemsApi(http, Session(entry.data[CONF_TOKEN], entry.data[CONF_BASE_URL]))
+        self._order_lock = asyncio.Lock()
 
-    async def _relogin(self, refused: Session | None, *, force: bool) -> None:
-        async with self._login_lock:
-            if self.api.session is not refused:
-                return  # une autre requête vient de renouveler la session
-            now = monotonic()
-            if not force and self._last_login and now - self._last_login < RELOGIN_MIN_S:
-                raise SessionTakenError(None, "session refusée, reconnexion différée")
-            self._last_login = now
+    async def _async_update_data(self) -> LocalState:
+        results = await asyncio.gather(
+            *(battery.state() for battery in self.batteries), return_exceptions=True
+        )
+        modes: dict[str, int | None] = {}
+        limit = None
+        for battery, result in zip(self.batteries, results, strict=True):
+            modes[battery.host] = None
+            if isinstance(result, LocalError):
+                _LOGGER.debug("Lecture impossible : %s", result)
+            elif isinstance(result, BaseException):
+                raise result
+            elif result.system_id != self.system_id:
+                _LOGGER.debug("%s appartient à un autre système", battery.host)
+            else:
+                modes[battery.host] = result.mode
+                limit = result.discharge_limit or limit
+        if all(mode is None for mode in modes.values()):
+            raise UpdateFailed("Aucune batterie du système ne répond")
+        return LocalState(modes, limit)
+
+    async def _cloud[T](self, call: Callable[[], Awaitable[T]]) -> T:
+        """Exécute un appel au cloud, en se reconnectant une seule fois si besoin."""
+        try:
+            try:
+                return await call()
+            except AuthError:
+                pass
             data = self.config_entry.data
-            session = await self.api.login(data[CONF_USERNAME], data[CONF_PASSWORD])
+            try:
+                session = await self.api.login(data[CONF_USERNAME], data[CONF_PASSWORD])
+            except AuthError as err:
+                self.config_entry.async_start_reauth(self.hass)
+                raise HomeAssistantError("Identifiants Zendure refusés") from err
             self.hass.config_entries.async_update_entry(
                 self.config_entry,
                 data={**data, CONF_TOKEN: session.token, CONF_BASE_URL: session.base_url},
             )
-
-    async def _with_session[T](self, call: Callable[[], Awaitable[T]], *, force: bool) -> T:
-        """Exécute l'appel, en se reconnectant une seule fois si la session est refusée."""
-        used = self.api.session
-        try:
             return await call()
-        except AuthError:
-            await self._relogin(used, force=force)
-        try:
-            return await call()
-        except AuthError as err:
-            # Connexion acceptée mais jeton refusé : ce n'est pas un problème de mot de passe.
-            raise ApiError(err.code, "session refusée après reconnexion") from None
-
-    async def _async_update_data(self) -> HemsState:
-        try:
-            return await self._with_session(lambda: self.api.state(self.system_id), force=False)
-        except AuthError as err:
-            raise ConfigEntryAuthFailed("Identifiants Zendure refusés") from err
-        except SessionTakenError:
-            # État inconnu, mais entités disponibles : un ordre doit pouvoir passer.
-            _LOGGER.debug("Session prise par un autre appareil, reconnexion différée")
-            return replace(self.data, check_mode=None, base_power=None)
-        except ApiError as err:
-            raise UpdateFailed(str(err)) from err
-
-    async def _command(self, call: Callable[[], Awaitable[None]]) -> None:
-        try:
-            await self._with_session(call, force=True)
-        except AuthError as err:
-            self.config_entry.async_start_reauth(self.hass)
-            raise HomeAssistantError("Identifiants Zendure refusés") from err
         except ApiError as err:
             raise HomeAssistantError(f"Ordre non confirmé par Zendure ({err})") from err
-        await self.async_refresh()
 
-    async def async_set_mode(self, check_mode: int) -> None:
-        """Change de mode puis relit l'état réel."""
-        await self._command(lambda: self.api.set_mode(self.system_id, check_mode))
+    async def async_set_mode(self, mode: int) -> None:
+        """Change le mode par le cloud, puis attend que les batteries l'affichent."""
+        async with self._order_lock:
+            await self._cloud(lambda: self.api.set_mode(self.system_id, mode))
+            for attempt in range(CONFIRM_ATTEMPTS):
+                if attempt:
+                    await asyncio.sleep(CONFIRM_DELAY_S)
+                await self.async_refresh()
+                if self.last_update_success and self.data.confirms(mode):
+                    return
+        raise HomeAssistantError(
+            "Zendure a accepté le changement de mode, mais les batteries ne le confirment pas"
+        )
 
-    async def async_set_custom_power(self, power: int) -> None:
-        """Règle la puissance du mode perso en gardant ses plages horaires."""
-
-        async def call() -> None:
-            # Relu juste avant : les plages ont pu être changées dans l'app.
-            state = await self.api.state(self.system_id)
-            await self.api.set_custom_power(self.system_id, power, state.base_load)
-
-        await self._command(call)
+    async def async_set_custom_power(self, power: int) -> int:
+        """Règle la puissance du mode perso et renvoie celle relue dans le cloud."""
+        async with self._order_lock:
+            # Relu juste avant : les plages horaires ont pu être changées dans l'app.
+            before = await self._cloud(lambda: self.api.state(self.system_id))
+            await self._cloud(
+                lambda: self.api.set_custom_power(self.system_id, power, before.base_load)
+            )
+            after = await self._cloud(lambda: self.api.state(self.system_id))
+        if after.base_power != power:
+            raise HomeAssistantError(f"Zendure indique {after.base_power} W au lieu de {power} W")
+        return power

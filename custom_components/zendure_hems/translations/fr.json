@@ -21,17 +21,34 @@
         "data": {
           "password": "Mot de passe"
         }
+      },
+      "batteries": {
+        "title": "Batteries",
+        "description": "Adresses IP locales des batteries, une par ligne. Elles servent à lire le mode ; rien n'y est écrit.",
+        "data": {
+          "batteries": "Adresses IP"
+        }
+      },
+      "reconfigure": {
+        "title": "Batteries",
+        "description": "Adresses IP locales des batteries, une par ligne. Elles servent à lire le mode ; rien n'y est écrit.",
+        "data": {
+          "batteries": "Adresses IP"
+        }
       }
     },
     "error": {
       "invalid_auth": "Compte ou mot de passe refusé",
       "cannot_connect": "Le cloud Zendure est injoignable",
       "refused": "Zendure a refusé la demande",
-      "no_system": "Aucun système d'énergie (HEMS) sur ce compte"
+      "no_system": "Aucun système d'énergie (HEMS) sur ce compte",
+      "battery_unreachable": "Une batterie ne répond pas à l'adresse indiquée",
+      "other_system": "Une de ces batteries appartient à un autre système"
     },
     "abort": {
       "already_configured": "Ce système est déjà configuré",
-      "reauth_successful": "Reconnexion réussie"
+      "reauth_successful": "Reconnexion réussie",
+      "reconfigure_successful": "Adresses mises à jour"
     }
   },
   "entity": {

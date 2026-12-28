@@ -6,7 +6,7 @@ from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.zendure_hems.const import DOMAIN
 
-from .conftest import BASE, SYSTEM
+from .conftest import BASE, BATTERIES, LEFT, RIGHT, SYSTEM
 
 LOGIN_INPUT = {"username": "a@example.com", "password": "secret"}
 
@@ -16,8 +16,16 @@ async def start(hass):
     return await hass.config_entries.flow.async_configure(flow["flow_id"], LOGIN_INPUT)
 
 
+async def give_hosts(hass, result, *hosts):
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"batteries": list(hosts)}
+    )
+
+
 async def test_single_system_logs_in_once(hass, cloud):
     result = await start(hass)
+    assert result["step_id"] == "batteries"
+    result = await give_hosts(hass, result, LEFT, RIGHT)
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Maison"
@@ -26,6 +34,7 @@ async def test_single_system_logs_in_once(hass, cloud):
         "token": "jeton-2",
         "base_url": BASE,
         "system_id": SYSTEM,
+        "batteries": BATTERIES,
     }
     assert cloud.logins == 1
     assert cloud.submits == []
@@ -38,6 +47,7 @@ async def test_several_systems(hass, cloud):
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"system_id": str(SYSTEM)}
     )
+    result = await give_hosts(hass, result, LEFT)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"]["system_id"] == SYSTEM
 
@@ -67,3 +77,27 @@ async def test_reauth(hass, cloud, entry):
     assert result["reason"] == "reauth_successful"
     assert entry.data["password"] == "neuf"
     assert entry.data["system_id"] == SYSTEM
+
+
+async def test_silent_battery_then_fixed(hass, cloud):
+    cloud.modes[RIGHT] = None
+    result = await give_hosts(hass, await start(hass), LEFT, RIGHT)
+    assert result["errors"] == {"base": "battery_unreachable"}
+    result = await give_hosts(hass, result, LEFT)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_battery_of_other_system(hass, cloud):
+    cloud.local_system = 1
+    result = await give_hosts(hass, await start(hass), LEFT)
+    assert result["errors"] == {"base": "other_system"}
+
+
+async def test_reconfigure_hosts_without_cloud(hass, cloud, entry):
+    result = await entry.start_reconfigure_flow(hass)
+    result = await give_hosts(hass, result, RIGHT)
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["batteries"] == [BATTERIES[1]]
+    assert cloud.logins == 0
+    assert cloud.calls == []

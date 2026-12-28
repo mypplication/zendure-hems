@@ -1,10 +1,12 @@
 """Entités, ordres et reconnexion."""
 
 import pytest
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.config_entries import SOURCE_REAUTH
+from homeassistant.core import State
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from pytest_homeassistant_custom_component.common import mock_restore_cache_with_extra_data
 
-from .conftest import SYSTEM
+from .conftest import LEFT, RIGHT, SYSTEM
 
 MODE = "select.maison_mode"
 POWER = "number.maison_custom_mode_power"
@@ -28,16 +30,19 @@ async def set_power(hass, value):
     )
 
 
-async def test_start_poll_and_stop_never_send_orders(hass, cloud, entry):
+async def test_start_poll_and_stop_never_use_the_cloud(hass, cloud, entry):
     await setup(hass, entry)
     assert hass.states.get(MODE).state == "tou"
-    assert hass.states.get(POWER).state == "100"
     assert hass.states.get(POWER).attributes["max"] == 5000
     assert hass.states.get(CODE).state == "10"
+    cloud.modes = {LEFT: 9, RIGHT: 9}  # changement fait dans l'app
     await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(MODE).state == "self_consumption"
     assert await hass.config_entries.async_unload(entry.entry_id)
-    assert cloud.submits == []
+    assert cloud.calls == []
     assert cloud.logins == 0
+    assert cloud.local_methods == {"HEMS.GetConfig"}
 
 
 @pytest.mark.parametrize(
@@ -45,28 +50,66 @@ async def test_start_poll_and_stop_never_send_orders(hass, cloud, entry):
     [("auto", 0), ("self_consumption", 9), ("tou", 10), ("custom", 11), ("zenki", 12)],
 )
 async def test_mode_sends_same_body_as_app(hass, cloud, entry, option, code):
-    cloud.detail["checkMode"] = 11 if code != 11 else 10
+    cloud.modes = dict.fromkeys(cloud.modes, 11 if code != 11 else 10)
     await setup(hass, entry)
     await choose(hass, option)
-    assert cloud.submits == [{"checkMode": code, "id": SYSTEM}]
+    assert cloud.calls == [("hems/system/submit", {"checkMode": code, "id": SYSTEM})]
     assert hass.states.get(MODE).state == option
+    assert cloud.local_methods == {"HEMS.GetConfig"}
 
 
-async def test_state_is_what_the_cloud_returns(hass, cloud, entry):
+async def test_order_not_followed_by_batteries_raises(hass, cloud, entry):
     await setup(hass, entry)
-    cloud.apply = False
-    await choose(hass, "custom")
+    cloud.follow = False
+    with pytest.raises(HomeAssistantError, match="ne le confirment pas"):
+        await choose(hass, "custom")
+    assert hass.states.get(MODE).state == "tou"
+    assert len(cloud.submits) == 1
+
+
+async def test_order_needs_every_battery(hass, cloud, entry):
+    await setup(hass, entry)
+    cloud.follow = False
+    cloud.modes = {LEFT: 10, RIGHT: 11}
+    with pytest.raises(HomeAssistantError, match="ne le confirment pas"):
+        await choose(hass, "custom")
+
+
+async def test_disagreement_is_unknown(hass, cloud, entry):
+    cloud.modes = {LEFT: 0, RIGHT: 9}
+    await setup(hass, entry)
+    assert hass.states.get(MODE).state == "unknown"
+    assert hass.states.get(CODE).attributes[LEFT] == 0
+    assert hass.states.get(CODE).attributes[RIGHT] == 9
+
+
+async def test_one_silent_battery_keeps_mode(hass, cloud, entry):
+    cloud.modes[LEFT] = None
+    await setup(hass, entry)
     assert hass.states.get(MODE).state == "tou"
 
 
+async def test_all_silent_is_unavailable(hass, cloud, entry):
+    await setup(hass, entry)
+    cloud.modes = {LEFT: None, RIGHT: None}
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(MODE).state == "unavailable"
+
+
+async def test_other_system_is_ignored(hass, cloud, entry):
+    cloud.local_system = 1
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+
+
 async def test_unlisted_mode_is_unknown(hass, cloud, entry):
-    cloud.detail["checkMode"] = 13
+    cloud.modes = {LEFT: 13, RIGHT: 13}
     await setup(hass, entry)
     assert hass.states.get(MODE).state == "unknown"
     assert hass.states.get(CODE).state == "13"
 
 
-async def test_power_keeps_schedule_changed_meanwhile(hass, cloud, entry):
+async def test_power_keeps_schedule(hass, cloud, entry):
     await setup(hass, entry)
     cloud.detail["baseLoad"] = '[{"startTime":"08:00"}]'
     await set_power(hass, 200)
@@ -76,11 +119,33 @@ async def test_power_keeps_schedule_changed_meanwhile(hass, cloud, entry):
     assert hass.states.get(POWER).state == "200"
 
 
+async def test_power_not_applied_raises(hass, cloud, entry):
+    await setup(hass, entry)
+    cloud.apply = False
+    with pytest.raises(HomeAssistantError, match="100 W au lieu de 200 W"):
+        await set_power(hass, 200)
+    assert hass.states.get(POWER).state == "unknown"
+
+
+async def test_power_is_restored(hass, cloud, entry):
+    extra = {
+        "native_value": 150,
+        "native_min_value": 0,
+        "native_max_value": 5000,
+        "native_step": 1,
+        "native_unit_of_measurement": "W",
+    }
+    mock_restore_cache_with_extra_data(hass, [(State(POWER, "150"), extra)])
+    await setup(hass, entry)
+    assert hass.states.get(POWER).state == "150"
+    assert cloud.calls == []
+
+
 async def test_negative_power_is_refused(hass, cloud, entry):
     await setup(hass, entry)
     with pytest.raises(ServiceValidationError):
         await set_power(hass, -100)
-    assert cloud.submits == []
+    assert cloud.calls == []
 
 
 async def test_refused_order_raises(hass, cloud, entry):
@@ -100,24 +165,14 @@ async def test_relogin_once_and_token_saved(hass, cloud, entry):
     assert hass.states.get(MODE).state == "custom"
 
 
-async def test_polling_does_not_fight_the_phone(hass, cloud, entry):
-    await setup(hass, entry)
-    for _ in range(3):
-        cloud.token = "session-du-telephone"
-        await entry.runtime_data.async_refresh()
-    assert cloud.logins == 1
-    assert hass.states.get(MODE).state == "unknown"
-    await choose(hass, "custom")  # un ordre explicite se reconnecte tout de suite
-    assert cloud.logins == 2
-    assert hass.states.get(MODE).state == "custom"
-
-
 async def test_bad_password_starts_reauth(hass, cloud, entry):
+    await setup(hass, entry)
     cloud.token = "autre"
     cloud.login_code = 400
-    assert not await hass.config_entries.async_setup(entry.entry_id)
+    with pytest.raises(HomeAssistantError, match="Identifiants"):
+        await choose(hass, "custom")
     await hass.async_block_till_done()
-    assert entry.state is ConfigEntryState.SETUP_ERROR
     assert [f["context"]["source"] for f in hass.config_entries.flow.async_progress()] == [
         SOURCE_REAUTH
     ]
+    assert hass.states.get(MODE).state == "tou"  # la lecture locale continue

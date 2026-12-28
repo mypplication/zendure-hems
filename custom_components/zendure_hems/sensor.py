@@ -19,7 +19,7 @@ async def async_setup_entry(
 
 
 class HemsRawMode(HemsEntity, SensorEntity):
-    """`checkMode` brut, utile si l'app ajoute un mode."""
+    """Code brut du mode, avec le détail par batterie."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -28,5 +28,10 @@ class HemsRawMode(HemsEntity, SensorEntity):
 
     @property
     def native_value(self) -> int | None:
-        """Valeur envoyée par le cloud."""
-        return self.coordinator.data.check_mode
+        """Code commun aux batteries."""
+        return self.coordinator.data.mode
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int | None]:
+        """Code lu sur chaque batterie."""
+        return dict(self.coordinator.data.modes)

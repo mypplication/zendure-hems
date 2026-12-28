@@ -1,4 +1,4 @@
-"""Ajout de l'intégration : compte Zendure, puis choix du système."""
+"""Ajout de l'intégration : compte Zendure, système, puis adresses des batteries."""
 
 from __future__ import annotations
 
@@ -7,15 +7,24 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .client import ApiError, AuthError, ZendureHemsApi
-from .const import CONF_BASE_URL, CONF_SYSTEM_ID, CONF_TOKEN, DOMAIN
+from .client import ApiError, AuthError, LocalBattery, LocalError, ZendureHemsApi
+from .const import (
+    CONF_BASE_URL,
+    CONF_BATTERIES,
+    CONF_SERIAL,
+    CONF_SYSTEM_ID,
+    CONF_TOKEN,
+    DOMAIN,
+)
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 USER_SCHEMA = vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): PASSWORD})
+HOSTS = TextSelector(TextSelectorConfig(multiple=True))
+BATTERIES_SCHEMA = vol.Schema({vol.Required(CONF_BATTERIES): HOSTS})
 REAUTH_SCHEMA = vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD})
 
 
@@ -54,25 +63,82 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
             errors = await self._connect(user_input[CONF_USERNAME], user_input[CONF_PASSWORD])
             if not errors:
                 if len(self._systems) == 1:
-                    return await self._create(next(iter(self._systems)))
+                    return await self._select(next(iter(self._systems)))
                 return await self.async_step_system()
         return self.async_show_form(step_id="user", data_schema=USER_SCHEMA, errors=errors)
 
     async def async_step_system(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choisit le système quand le compte en a plusieurs."""
         if user_input is not None:
-            return await self._create(int(user_input[CONF_SYSTEM_ID]))
+            return await self._select(int(user_input[CONF_SYSTEM_ID]))
         choices = {str(key): name for key, name in self._systems.items()}
         return self.async_show_form(
             step_id="system",
             data_schema=vol.Schema({vol.Required(CONF_SYSTEM_ID): vol.In(choices)}),
         )
 
-    async def _create(self, system_id: int) -> ConfigFlowResult:
+    async def _select(self, system_id: int) -> ConfigFlowResult:
         await self.async_set_unique_id(str(system_id))
         self._abort_if_unique_id_configured()
-        return self.async_create_entry(
-            title=self._systems[system_id], data={**self._data, CONF_SYSTEM_ID: system_id}
+        self._data[CONF_SYSTEM_ID] = system_id
+        return await self.async_step_batteries()
+
+    async def _find(
+        self, hosts: list[str], system_id: int
+    ) -> tuple[list[dict[str, str]], dict[str, str]]:
+        """Vérifie que chaque adresse est une batterie du système. Lecture seule."""
+        found: dict[str, dict[str, str]] = {}
+        for host in hosts:
+            battery = LocalBattery(async_get_clientsession(self.hass), host.strip())
+            try:
+                serial = await battery.identify()
+                state = await battery.state()
+            except LocalError:
+                return [], {"base": "battery_unreachable"}
+            if state.system_id != system_id:
+                return [], {"base": "other_system"}
+            found[serial] = {CONF_HOST: battery.host, CONF_SERIAL: serial}
+        return list(found.values()), {} if found else {"base": "battery_unreachable"}
+
+    async def async_step_batteries(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Demande les adresses locales des batteries."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            system_id = self._data[CONF_SYSTEM_ID]
+            batteries, errors = await self._find(user_input[CONF_BATTERIES], system_id)
+            if not errors:
+                return self.async_create_entry(
+                    title=self._systems[system_id], data={**self._data, CONF_BATTERIES: batteries}
+                )
+        return self.async_show_form(
+            step_id="batteries",
+            data_schema=self.add_suggested_values_to_schema(BATTERIES_SCHEMA, user_input),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change les adresses des batteries, sans contacter le cloud."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            batteries, errors = await self._find(
+                user_input[CONF_BATTERIES], entry.data[CONF_SYSTEM_ID]
+            )
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_BATTERIES: batteries}
+                )
+        current = {CONF_BATTERIES: [item[CONF_HOST] for item in entry.data[CONF_BATTERIES]]}
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                BATTERIES_SCHEMA, user_input or current
+            ),
+            errors=errors,
         )
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:

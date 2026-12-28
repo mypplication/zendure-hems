@@ -1,7 +1,8 @@
 # Zendure HEMS pour Home Assistant
 
 Change le **mode de fonctionnement** d'un système d'énergie Zendure depuis Home Assistant,
-comme dans l'app. Conçu pour les installations avec Power Hub, où les commandes locales
+comme dans l'app. Le mode est **lu en local** sur les batteries ; le cloud ne sert qu'à le changer.
+Conçu pour les installations avec Power Hub, où les commandes locales
 envoyées aux batteries sont annulées par le hub.
 
 > **Version de test.** L'envoi d'ordres n'a pas encore été vérifié sur une vraie installation.
@@ -12,13 +13,15 @@ envoyées aux batteries sont annulées par le hub.
 | Entité | Rôle |
 |---|---|
 | Mode | Auto, Autoconsommation, TOU, Perso ou ZENKI (IA) |
-| Puissance du mode perso | Puissance de décharge en W. La régler ne change pas le mode. |
-| Code du mode (diagnostic) | Valeur brute du cloud : 0, 9, 10, 11 ou 12 |
+| Puissance du mode perso | Dernière puissance de décharge réglée depuis HA, en W. Un réglage fait dans l'app n'est pas vu ici. La régler ne change pas le mode. |
+| Code du mode (diagnostic) | Valeur brute, avec le détail par batterie : 0, 9, 10, 11 ou 12 |
 
-- Le mode affiché est toujours celui relu dans le cloud : après chaque ordre, puis toutes les 60 s.
-- Si le téléphone reprend la session du même compte, le mode s'affiche « inconnu » pendant 15 min
-  au plus. Un ordre envoyé depuis HA passe quand même et reprend la session.
-- Un mode absent de la liste s'affiche « inconnu ».
+- Le mode est lu toutes les 10 s sur les batteries, sans compte ni Internet.
+- Après un ordre, HA attend jusqu'à 30 s que toutes les batteries affichent le nouveau mode.
+  Sinon, l'action échoue avec un message.
+- Si les batteries se contredisent, ou si le mode n'est pas dans la liste, il s'affiche « inconnu ».
+- Rien n'est jamais écrit sur les batteries : avec un Power Hub, un ordre local ne change pas
+  le mode du système.
 - Démarrer, arrêter ou recharger l'intégration n'envoie aucun ordre.
 - Les plages horaires du mode perso réglées dans l'app sont conservées.
 
@@ -33,7 +36,9 @@ envoyées aux batteries sont annulées par le hub.
 D'après le projet [zendure_cloud](https://github.com/Ebenhoeh80/zendure_cloud), se connecter
 avec le même compte **déconnecte l'app du téléphone**. Mieux vaut créer un second compte et lui
 partager le système. Avec le compte principal, chaque reconnexion de Home Assistant risque de
-déconnecter à nouveau le téléphone. Il reste à vérifier qu'un compte partagé a le droit de changer le mode.
+déconnecter le téléphone. HA ne se connecte qu'à la configuration, puis au moment d'un ordre si
+sa session a expiré. **Attention :** l'app interdit à un compte
+partagé de modifier les réglages du système. Le serveur fait peut-être de même : non vérifié.
 
 Le mot de passe et le jeton sont enregistrés par Home Assistant dans sa configuration, en clair,
 comme pour les autres intégrations.
@@ -41,7 +46,8 @@ comme pour les autres intégrations.
 ## Installation
 
 Copier `custom_components/zendure_hems` dans le dossier `custom_components` de Home Assistant,
-redémarrer, puis ajouter **Zendure HEMS** dans Paramètres > Appareils et services.
+redémarrer, puis ajouter **Zendure HEMS** dans Paramètres > Appareils et services. Les adresses IP des
+batteries (pas celle du hub) sont demandées : mieux vaut les fixer dans la box.
 Il faut Home Assistant 2026.10 ou plus récent.
 
 ## Exemple

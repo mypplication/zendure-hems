@@ -12,6 +12,7 @@ from .api import (
     Session,
     ZendureHemsApi,
 )
+from .local import BatteryState, LocalBattery, LocalError
 
 __all__ = [
     "MODE_AUTO",
@@ -20,6 +21,9 @@ __all__ = [
     "MODE_TOU",
     "MODE_ZENKI",
     "ApiError",
+    "BatteryState",
+    "LocalBattery",
+    "LocalError",
     "AuthError",
     "HemsState",
     "Session",

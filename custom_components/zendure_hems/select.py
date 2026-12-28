@@ -22,7 +22,7 @@ async def async_setup_entry(
 
 
 class HemsModeSelect(HemsEntity, SelectEntity):
-    """Mode du système, tel que relu dans le cloud."""
+    """Mode du système, tel que lu sur les batteries."""
 
     _attr_options = list(MODES)
 
@@ -31,8 +31,8 @@ class HemsModeSelect(HemsEntity, SelectEntity):
 
     @property
     def current_option(self) -> str | None:
-        """Mode actif, ou inconnu s'il n'est pas dans la liste."""
-        return NAMES.get(self.coordinator.data.check_mode)
+        """Mode actif ; inconnu hors liste ou si les batteries se contredisent."""
+        return NAMES.get(self.coordinator.data.mode)
 
     async def async_select_option(self, option: str) -> None:
         """Change de mode."""
