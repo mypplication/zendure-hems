@@ -1,4 +1,4 @@
-"""Ajout de l'intégration : compte Zendure, système, puis adresses des batteries."""
+"""Ajout de l'intégration : compte Zendure, système, puis choix des batteries."""
 
 from __future__ import annotations
 
@@ -9,7 +9,15 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .client import ApiError, AuthError, LocalBattery, LocalError, ZendureHemsApi
 from .const import (
@@ -20,11 +28,11 @@ from .const import (
     CONF_TOKEN,
     DOMAIN,
 )
+from .discovery import FoundBattery, async_discover
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 USER_SCHEMA = vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): PASSWORD})
 HOSTS = TextSelector(TextSelectorConfig(multiple=True))
-BATTERIES_SCHEMA = vol.Schema({vol.Required(CONF_BATTERIES): HOSTS})
 REAUTH_SCHEMA = vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD})
 
 
@@ -34,6 +42,7 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
         self._systems: dict[int, str] = {}
+        self._found: list[FoundBattery] | None = None
 
     async def _connect(self, account: str, password: str) -> dict[str, str]:
         """Se connecte et liste les systèmes. Renvoie les erreurs du formulaire."""
@@ -83,6 +92,24 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._data[CONF_SYSTEM_ID] = system_id
         return await self.async_step_batteries()
 
+    async def _batteries_schema(self, system_id: int) -> vol.Schema:
+        """Propose les batteries trouvées ; une adresse peut aussi être saisie."""
+        if self._found is None:
+            self._found = await async_discover(self.hass, system_id)
+        field: TextSelector | SelectSelector = HOSTS
+        if self._found:
+            field = SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        SelectOptionDict(value=item.host, label=item.label) for item in self._found
+                    ],
+                    multiple=True,
+                    custom_value=True,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            )
+        return vol.Schema({vol.Required(CONF_BATTERIES): field})
+
     async def _find(
         self, hosts: list[str], system_id: int
     ) -> tuple[list[dict[str, str]], dict[str, str]]:
@@ -103,18 +130,20 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_batteries(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Demande les adresses locales des batteries."""
+        """Choisit les batteries, toutes sélectionnées au départ."""
         errors: dict[str, str] = {}
+        system_id = self._data[CONF_SYSTEM_ID]
         if user_input is not None:
-            system_id = self._data[CONF_SYSTEM_ID]
             batteries, errors = await self._find(user_input[CONF_BATTERIES], system_id)
             if not errors:
                 return self.async_create_entry(
                     title=self._systems[system_id], data={**self._data, CONF_BATTERIES: batteries}
                 )
+        schema = await self._batteries_schema(system_id)
+        found = {CONF_BATTERIES: [item.host for item in self._found or []]}
         return self.async_show_form(
             step_id="batteries",
-            data_schema=self.add_suggested_values_to_schema(BATTERIES_SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or found),
             errors=errors,
         )
 
@@ -132,12 +161,17 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_update_reload_and_abort(
                     entry, data_updates={CONF_BATTERIES: batteries}
                 )
-        current = {CONF_BATTERIES: [item[CONF_HOST] for item in entry.data[CONF_BATTERIES]]}
+        schema = await self._batteries_schema(entry.data[CONF_SYSTEM_ID])
+        # Une batterie déjà connue est proposée à sa nouvelle adresse.
+        hosts = {item.serial: item.host for item in self._found or []}
+        current = {
+            CONF_BATTERIES: [
+                hosts.get(item[CONF_SERIAL], item[CONF_HOST]) for item in entry.data[CONF_BATTERIES]
+            ]
+        }
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=self.add_suggested_values_to_schema(
-                BATTERIES_SCHEMA, user_input or current
-            ),
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or current),
             errors=errors,
         )
 

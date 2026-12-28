@@ -24,16 +24,16 @@
       },
       "batteries": {
         "title": "Batteries",
-        "description": "Local IP addresses of the batteries, one per line. They are used to read the mode; nothing is written to them.",
+        "description": "Batteries found on the network are suggested. If one is missing, enter its IP address. They are only used to read the mode; nothing is written to them.",
         "data": {
-          "batteries": "IP addresses"
+          "batteries": "Batteries"
         }
       },
       "reconfigure": {
         "title": "Batteries",
-        "description": "Local IP addresses of the batteries, one per line. They are used to read the mode; nothing is written to them.",
+        "description": "Batteries found on the network are suggested. If one is missing, enter its IP address. They are only used to read the mode; nothing is written to them.",
         "data": {
-          "batteries": "IP addresses"
+          "batteries": "Batteries"
         }
       }
     },

@@ -24,16 +24,16 @@
       },
       "batteries": {
         "title": "Batteries",
-        "description": "Adresses IP locales des batteries, une par ligne. Elles servent à lire le mode ; rien n'y est écrit.",
+        "description": "Les batteries trouvées sur le réseau sont proposées. S'il en manque une, saisissez son adresse IP. Elles servent à lire le mode ; rien n'y est écrit.",
         "data": {
-          "batteries": "Adresses IP"
+          "batteries": "Batteries"
         }
       },
       "reconfigure": {
         "title": "Batteries",
-        "description": "Adresses IP locales des batteries, une par ligne. Elles servent à lire le mode ; rien n'y est écrit.",
+        "description": "Les batteries trouvées sur le réseau sont proposées. S'il en manque une, saisissez son adresse IP. Elles servent à lire le mode ; rien n'y est écrit.",
         "data": {
-          "batteries": "Adresses IP"
+          "batteries": "Batteries"
         }
       }
     },

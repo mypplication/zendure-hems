@@ -8,6 +8,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
 
 from custom_components.zendure_hems.const import DOMAIN
+from custom_components.zendure_hems.discovery import FoundBattery
 
 LOGIN = "https://app.zendure.tech/v2/auth/app/token"
 BASE = "https://region.example/eu/"
@@ -17,8 +18,21 @@ BATTERIES = [{"host": LEFT, "serial": "SN-1"}, {"host": RIGHT, "serial": "SN-2"}
 
 
 @pytest.fixture(autouse=True)
-def _custom_integrations(enable_custom_integrations):
-    """Autorise l'intégration du dépôt."""
+def _custom_integrations(enable_custom_integrations, mock_async_zeroconf):
+    """Autorise l'intégration du dépôt, sans toucher au réseau."""
+
+
+@pytest.fixture(autouse=True)
+def found(monkeypatch) -> list[FoundBattery]:
+    """Batteries trouvées sur le réseau : aucune par défaut."""
+    items: list[FoundBattery] = []
+
+    async def discover(hass, system_id):
+        assert system_id == SYSTEM
+        return items
+
+    monkeypatch.setattr("custom_components.zendure_hems.config_flow.async_discover", discover)
+    return items
 
 
 class FakeCloud:

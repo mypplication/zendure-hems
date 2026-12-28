@@ -5,6 +5,7 @@ from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.zendure_hems.const import DOMAIN
+from custom_components.zendure_hems.discovery import FoundBattery
 
 from .conftest import BASE, BATTERIES, LEFT, RIGHT, SYSTEM
 
@@ -101,3 +102,37 @@ async def test_reconfigure_hosts_without_cloud(hass, cloud, entry):
     assert entry.data["batteries"] == [BATTERIES[1]]
     assert cloud.logins == 0
     assert cloud.calls == []
+
+
+def field(result):
+    """Champ des batteries : (sélecteur, valeur proposée)."""
+    ((key, selector),) = result["data_schema"].schema.items()
+    return selector, (key.description or {}).get("suggested_value")
+
+
+async def test_found_batteries_are_preselected(hass, cloud, found):
+    found += [FoundBattery(LEFT, "SN-1", "SF"), FoundBattery(RIGHT, "SN-2", "SF")]
+    result = await start(hass)
+    selector, proposed = field(result)
+    assert [option["value"] for option in selector.config["options"]] == [LEFT, RIGHT]
+    assert proposed == [LEFT, RIGHT]
+    result = await give_hosts(hass, result, *proposed)
+    assert result["data"]["batteries"] == BATTERIES
+
+
+async def test_missing_battery_can_be_typed(hass, cloud, found):
+    found.append(FoundBattery(LEFT, "SN-1", "SF"))
+    result = await give_hosts(hass, await start(hass), LEFT, RIGHT)
+    assert result["data"]["batteries"] == BATTERIES
+
+
+async def test_nothing_found_asks_for_addresses(hass, cloud):
+    selector, proposed = field(await start(hass))
+    assert selector.selector_type == "text"
+    assert not proposed
+
+
+async def test_reconfigure_suggests_new_address(hass, cloud, entry, found):
+    found.append(FoundBattery("192.0.2.9", "SN-1", "SF"))
+    _, proposed = field(await entry.start_reconfigure_flow(hass))
+    assert proposed == ["192.0.2.9", RIGHT]

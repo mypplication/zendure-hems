@@ -57,7 +57,9 @@ comme pour les autres intégrations.
 Assistant.
 
 Redémarrer ensuite, puis ajouter **Zendure HEMS** dans Paramètres > Appareils et services. Les
-adresses IP des batteries (pas celle du hub) sont demandées : mieux vaut les fixer dans la box.
+batteries du système sont cherchées sur le réseau et proposées dans une liste. S'il en manque une,
+saisir son adresse IP (pas celle du hub). Mieux vaut fixer ces adresses dans la box ; si elles
+changent, utiliser **Reconfigurer**.
 Il faut Home Assistant 2026.10 ou plus récent.
 
 ## Exemple
