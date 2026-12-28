@@ -1,0 +1,59 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Compte Zendure",
+        "description": "Utilisez de préférence un second compte auquel le système est partagé : se connecter avec votre compte principal peut déconnecter l'app du téléphone.",
+        "data": {
+          "username": "Compte (e-mail)",
+          "password": "Mot de passe"
+        }
+      },
+      "system": {
+        "title": "Choisir le système",
+        "data": {
+          "system_id": "Système"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnexion à Zendure",
+        "description": "Zendure refuse les identifiants enregistrés. Saisissez à nouveau le mot de passe.",
+        "data": {
+          "password": "Mot de passe"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Compte ou mot de passe refusé",
+      "cannot_connect": "Le cloud Zendure est injoignable",
+      "refused": "Zendure a refusé la demande",
+      "no_system": "Aucun système d'énergie (HEMS) sur ce compte"
+    },
+    "abort": {
+      "already_configured": "Ce système est déjà configuré",
+      "reauth_successful": "Reconnexion réussie"
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "self_consumption": "Autoconsommation",
+          "tou": "TOU",
+          "custom": "Perso"
+        }
+      }
+    },
+    "number": {
+      "custom_power": {
+        "name": "Puissance du mode perso"
+      }
+    },
+    "sensor": {
+      "mode_code": {
+        "name": "Code du mode"
+      }
+    }
+  }
+}

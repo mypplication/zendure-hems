@@ -1,0 +1,12 @@
+{
+  "domain": "zendure_hems",
+  "name": "Zendure HEMS",
+  "codeowners": ["@mypplication"],
+  "config_flow": true,
+  "documentation": "https://github.com/mypplication/zendure-hems",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/mypplication/zendure-hems/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

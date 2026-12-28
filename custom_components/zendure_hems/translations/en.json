@@ -1,0 +1,59 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Zendure account",
+        "description": "Preferably use a second account the system is shared with: signing in with your main account may sign the app out on your phone.",
+        "data": {
+          "username": "Account (e-mail)",
+          "password": "Password"
+        }
+      },
+      "system": {
+        "title": "Choose the system",
+        "data": {
+          "system_id": "System"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to Zendure again",
+        "description": "Zendure rejected the stored credentials. Enter the password again.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Account or password rejected",
+      "cannot_connect": "The Zendure cloud cannot be reached",
+      "refused": "Zendure rejected the request",
+      "no_system": "No energy system (HEMS) on this account"
+    },
+    "abort": {
+      "already_configured": "This system is already configured",
+      "reauth_successful": "Signed in again"
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "self_consumption": "Self-consumption",
+          "tou": "TOU",
+          "custom": "Custom"
+        }
+      }
+    },
+    "number": {
+      "custom_power": {
+        "name": "Custom mode power"
+      }
+    },
+    "sensor": {
+      "mode_code": {
+        "name": "Mode code"
+      }
+    }
+  }
+}
