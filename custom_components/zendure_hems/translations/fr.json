@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Compte Zendure",
-        "description": "Utilisez de préférence un second compte auquel le système est partagé : se connecter avec votre compte principal peut déconnecter l'app du téléphone.",
+        "description": "Utilisez le compte propriétaire du système : un compte invité ne peut pas changer le mode. Pour ne pas être déconnecté, utilisez l'app du téléphone avec un compte invité.",
         "data": {
           "username": "Compte (e-mail)",
           "password": "Mot de passe"

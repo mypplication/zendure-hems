@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Zendure account",
-        "description": "Preferably use a second account the system is shared with: signing in with your main account may sign the app out on your phone.",
+        "description": "Use the account that owns the system: a guest account cannot change the mode. To avoid being signed out, use the phone app with a guest account.",
         "data": {
           "username": "Account (e-mail)",
           "password": "Password"

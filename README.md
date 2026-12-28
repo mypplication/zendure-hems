@@ -33,12 +33,15 @@ envoyées aux batteries sont annulées par le hub.
 
 ## Compte
 
-D'après le projet [zendure_cloud](https://github.com/Ebenhoeh80/zendure_cloud), se connecter
-avec le même compte **déconnecte l'app du téléphone**. Mieux vaut créer un second compte et lui
-partager le système. Avec le compte principal, chaque reconnexion de Home Assistant risque de
-déconnecter le téléphone. HA ne se connecte qu'à la configuration, puis au moment d'un ordre si
-sa session a expiré. **Attention :** l'app interdit à un compte
-partagé de modifier les réglages du système. Le serveur fait peut-être de même : non vérifié.
+- **Home Assistant : le compte propriétaire du système.** Un compte invité n'a pas le droit de
+  changer le mode.
+- **Téléphone : un compte invité**, pour consulter le système (Gérer le système > Membres de la
+  famille > Inviter des membres).
+
+D'après le projet [zendure_cloud](https://github.com/Ebenhoeh80/zendure_cloud), une connexion
+ferme l'autre session du même compte. Se reconnecter dans l'app avec le compte propriétaire, pour
+changer un réglage, reste possible : au prochain ordre, HA se reconnecte et l'app est déconnectée.
+La lecture du mode n'est pas touchée, elle est locale.
 
 Le mot de passe et le jeton sont enregistrés par Home Assistant dans sa configuration, en clair,
 comme pour les autres intégrations.
