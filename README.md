@@ -22,11 +22,17 @@ envoyées aux batteries sont annulées par le hub.
 - Démarrer, arrêter ou recharger l'intégration n'envoie aucun ordre.
 - Les plages horaires du mode perso réglées dans l'app sont conservées.
 
+- Passer en mode perso applique tout de suite la dernière puissance enregistrée : régler la
+  puissance d'abord, puis le mode.
+- L'app exige un compteur pour l'autoconsommation, et un tarif configuré pour le TOU. Faire ces
+  réglages dans l'app avant d'utiliser ces modes ici.
+
 ## Compte
 
 D'après le projet [zendure_cloud](https://github.com/Ebenhoeh80/zendure_cloud), se connecter
 avec le même compte **déconnecte l'app du téléphone**. Mieux vaut créer un second compte et lui
-partager le système. Il reste à vérifier qu'un compte partagé a le droit de changer le mode.
+partager le système. Avec le compte principal, chaque reconnexion de Home Assistant risque de
+déconnecter à nouveau le téléphone. Il reste à vérifier qu'un compte partagé a le droit de changer le mode.
 
 Le mot de passe et le jeton sont enregistrés par Home Assistant dans sa configuration, en clair,
 comme pour les autres intégrations.
