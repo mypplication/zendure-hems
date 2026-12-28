@@ -27,7 +27,7 @@ class HemsModeSelect(HemsEntity, SelectEntity):
     _attr_options = list(MODES)
 
     def __init__(self, coordinator: HemsCoordinator) -> None:
-        super().__init__(coordinator, "mode")
+        super().__init__(coordinator, "mode", "select.mode")
 
     @property
     def current_option(self) -> str | None:

@@ -20,6 +20,8 @@ envoyées aux batteries sont annulées par le hub.
 | Puissance du mode perso | Dernière puissance de décharge réglée depuis HA, en W. Affiche 0 tant qu'elle n'a pas été réglée ici. Un réglage fait dans l'app n'est pas vu ici. La régler ne change pas le mode. |
 | Code du mode (diagnostic, désactivé par défaut) | Valeur brute, avec le détail par batterie : 0, 9, 10, 11 ou 12 |
 
+- Les noms suivent la langue de HA (français ou anglais) ; les identifiants sont toujours en
+  anglais, par exemple `number.maison_custom_mode_power`.
 - Le mode est lu toutes les 10 s sur les batteries, sans compte ni Internet.
 - Après un ordre, HA attend jusqu'à 30 s que toutes les batteries affichent le nouveau mode.
   Sinon, l'action échoue avec un message.

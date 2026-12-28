@@ -35,7 +35,7 @@ class HemsCustomPower(HemsEntity, RestoreNumber):
     _attr_native_value = 0  # shown until a power is set from HA, never sent by itself
 
     def __init__(self, coordinator: HemsCoordinator) -> None:
-        super().__init__(coordinator, "custom_power")
+        super().__init__(coordinator, "custom_power", "number.custom_mode_power")
 
     @property
     def native_max_value(self) -> float:

@@ -25,7 +25,7 @@ class HemsRawMode(HemsEntity, SensorEntity):
     _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator: HemsCoordinator) -> None:
-        super().__init__(coordinator, "mode_code")
+        super().__init__(coordinator, "mode_code", "sensor.mode_code")
 
     @property
     def native_value(self) -> int | None:
