@@ -5,7 +5,9 @@ comme dans l'app. Le mode est **lu en local** sur les batteries ; le cloud ne se
 Conçu pour les installations avec Power Hub, où les commandes locales
 envoyées aux batteries sont annulées par le hub.
 
-> **Version de test.** L'envoi d'ordres n'a pas encore été vérifié sur une vraie installation.
+> **Version de test.** Vérifié en réel sur une installation (Power Hub 1P et deux SolarFlow 4000
+> Mix Pro) : passages Perso → Autoconsommation → Perso. Les autres modes et le réglage de la
+> puissance n'ont pas encore été essayés depuis cette intégration.
 > Projet non officiel, sans lien avec Zendure. L'API utilisée n'est pas documentée et peut changer.
 
 ## Entités
@@ -48,9 +50,14 @@ comme pour les autres intégrations.
 
 ## Installation
 
-Copier `custom_components/zendure_hems` dans le dossier `custom_components` de Home Assistant,
-redémarrer, puis ajouter **Zendure HEMS** dans Paramètres > Appareils et services. Les adresses IP des
-batteries (pas celle du hub) sont demandées : mieux vaut les fixer dans la box.
+**Avec HACS :** menu > Dépôts personnalisés, ajouter `https://github.com/mypplication/zendure-hems`
+(type Intégration), puis télécharger **Zendure HEMS**.
+
+**Sans HACS :** copier `custom_components/zendure_hems` dans le dossier `custom_components` de Home
+Assistant.
+
+Redémarrer ensuite, puis ajouter **Zendure HEMS** dans Paramètres > Appareils et services. Les
+adresses IP des batteries (pas celle du hub) sont demandées : mieux vaut les fixer dans la box.
 Il faut Home Assistant 2026.10 ou plus récent.
 
 ## Exemple
