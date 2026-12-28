@@ -1,5 +1,5 @@
-# Copie de https://github.com/Ebenhoeh80/zendure_cloud (Apache 2.0).
-# Modifié : déchiffrement MQTT retiré.
+# Copied from https://github.com/Ebenhoeh80/zendure_cloud (Apache 2.0).
+# Modified: MQTT decryption removed.
 """RSA helpers for the request signature used by the Zendure app (stdlib only).
 
 The integration bundles the app's public RSA key as Base64-encoded X.509

@@ -1,12 +1,12 @@
-"""Recherche des batteries sur le réseau."""
+"""Battery discovery on the network."""
 
 import socket
 
 import pytest
 from zeroconf.asyncio import AsyncServiceInfo
 
-from custom_components.zendure_hems import discovery
-from custom_components.zendure_hems.discovery import FoundBattery, async_discover
+from custom_components.zendure_mode_switcher import discovery
+from custom_components.zendure_mode_switcher.discovery import FoundBattery, async_discover
 
 from .conftest import LEFT, RIGHT, SYSTEM
 
@@ -16,13 +16,13 @@ ANNOUNCED = {
     "Zendure-solarFlow4000MixPro-SN-0001": (LEFT, {"hemsId": str(SYSTEM), "sn": "SN-0001"}),
     "Zendure-solarFlow800-SN-0009": ("192.0.2.9", {"hemsId": "7", "sn": "SN-0009"}),
     "Zendure-powerhub1p-SN-HUB": (HUB, {"Zendure": "1.1.32"}),
-    "Imprimante": ("192.0.2.8", {}),
+    "Printer": ("192.0.2.8", {}),
 }
 
 
 @pytest.fixture
 def network(monkeypatch):
-    """Faux réseau : annonce tout, sauf ce qui est mis dans `silent`."""
+    """Fake network: announces everything except what is in `silent`."""
     silent: set[str] = set()
 
     class Browser:

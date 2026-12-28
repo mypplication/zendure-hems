@@ -1,8 +1,8 @@
-# Adapté de https://github.com/Ebenhoeh80/zendure_cloud (Apache 2.0) :
-# réduit au système HEMS, avec ajout du changement de mode et de puissance.
-"""Client HTTP du système d'énergie (HEMS) de l'app Zendure.
+# Adapted from https://github.com/Ebenhoeh80/zendure_cloud (Apache 2.0):
+# reduced to the HEMS system, with mode and power changes added.
+"""HTTP client for the energy system (HEMS) of the Zendure app.
 
-L'API n'est pas documentée par Zendure. Les identifiants et jetons ne sont jamais journalisés.
+The API is not documented by Zendure. Credentials and tokens are never logged.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ LOGIN_BASE = "https://app.zendure.tech/v2/"
 APP_VERSION = "7.3.0"
 TIMEOUT = aiohttp.ClientTimeout(total=30)
 
-# Clé publique de l'app Android : donnée du protocole, pas un secret de compte.
+# Public key of the Android app: protocol data, not an account secret.
 APP_PUBLIC_KEY_B64 = (
     "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCwoqArnVK5cuSHL3t9uf3d1CGlmcaFE/NT"
     "+t84RuMfLZzfuZbmElP3XmyywvTkNUlBdr6Za2tjVKQqKo5AVV1cxVpa+GLrLpSuH4U/zeLz"
@@ -32,7 +32,7 @@ PATH_LIST = "hems/system/list"
 PATH_DETAIL = "hems/system/detail"
 PATH_SUBMIT = "hems/system/submit"
 
-# Valeurs de `checkMode`, relevées dans le code de l'app 7.3.0.
+# Values of `checkMode`, taken from the code of app 7.3.0.
 MODE_AUTO = 0
 MODE_SELF_CONSUMPTION = 9
 MODE_TOU = 10
@@ -41,7 +41,7 @@ MODE_ZENKI = 12
 
 
 class ApiError(Exception):
-    """Refus du serveur (code) ou panne réseau (code absent)."""
+    """Rejected by the server (code) or network failure (no code)."""
 
     def __init__(self, code: int | None, message: str) -> None:
         super().__init__(f"Zendure {code}: {message}")
@@ -49,12 +49,12 @@ class ApiError(Exception):
 
 
 class AuthError(ApiError):
-    """Jeton ou identifiants refusés."""
+    """Token or credentials rejected."""
 
 
 @dataclass(frozen=True)
 class Session:
-    """Jeton de session et serveur régional."""
+    """Session token and regional server."""
 
     token: str = field(repr=False)
     base_url: str
@@ -62,7 +62,7 @@ class Session:
 
 @dataclass(frozen=True)
 class HemsState:
-    """État utile de `hems/system/detail`."""
+    """Useful part of `hems/system/detail`."""
 
     check_mode: int | None
     base_power: int | None
@@ -78,7 +78,7 @@ def _int(value: Any) -> int | None:
 
 
 class ZendureHemsApi:
-    """Accès signé au système HEMS."""
+    """Signed access to the HEMS system."""
 
     def __init__(self, http: aiohttp.ClientSession, session: Session | None = None) -> None:
         self._http = http
@@ -104,33 +104,33 @@ class ZendureHemsApi:
                 status = response.status
                 raw = await response.read()
         except TimeoutError:
-            raise ApiError(None, "délai dépassé") from None
+            raise ApiError(None, "timeout") from None
         except aiohttp.ClientError:
-            raise ApiError(None, "erreur réseau") from None
+            raise ApiError(None, "network error") from None
         if status == 401:
-            raise AuthError(401, "session refusée")
+            raise AuthError(401, "session rejected")
         if status >= 400:
-            raise ApiError(status, "erreur HTTP")
+            raise ApiError(status, "HTTP error")
         try:
             payload = json.loads(raw)
         except ValueError:
-            raise ApiError(None, "réponse illisible") from None
+            raise ApiError(None, "unreadable response") from None
         if not isinstance(payload, dict):
-            raise ApiError(None, "réponse inattendue")
+            raise ApiError(None, "unexpected response")
         code = payload.get("code")
         if code == 401:
-            raise AuthError(401, "session refusée")
+            raise AuthError(401, "session rejected")
         if code != 200:
-            raise ApiError(_int(code), str(payload.get("msg") or "refus sans message"))
+            raise ApiError(_int(code), str(payload.get("msg") or "rejected without a message"))
         return payload.get("data")
 
     async def _call(self, path: str, body: dict[str, Any]) -> Any:
         if self.session is None:
-            raise AuthError(None, "non connecté")
+            raise AuthError(None, "not signed in")
         return await self._post(self.session.base_url, path, body, self.session.token)
 
     async def login(self, account: str, password: str) -> Session:
-        """Ouvre une session. Le serveur peut fermer celle de l'app sur le même compte."""
+        """Sign in. The server may close the app session of the same account."""
         body = {
             "account": account,
             "appType": "Android",
@@ -142,10 +142,10 @@ class ZendureHemsApi:
             data = await self._post(LOGIN_BASE, PATH_LOGIN, body, None)
         except ApiError as err:
             if err.code in (400, 403):
-                raise AuthError(err.code, "identifiants refusés") from None
+                raise AuthError(err.code, "credentials rejected") from None
             raise
         if not isinstance(data, dict) or not data.get("accessToken"):
-            raise ApiError(None, "réponse de connexion inattendue")
+            raise ApiError(None, "unexpected sign-in response")
         base = str(data.get("serverNodeUrl") or "")
         if not base.startswith("https://"):
             base = LOGIN_BASE
@@ -153,7 +153,7 @@ class ZendureHemsApi:
         return self.session
 
     async def systems(self) -> dict[int, str]:
-        """Systèmes du compte, partages compris : identifiant et nom."""
+        """Systems of the account, shared ones included: id and name."""
         data = await self._call(PATH_LIST, {"pageNum": 1, "pageSize": 50})
         items = data.get("records") if isinstance(data, dict) else data
         return {
@@ -163,10 +163,10 @@ class ZendureHemsApi:
         }
 
     async def state(self, system_id: int) -> HemsState:
-        """Lit le mode actif. `modeType` ne suit pas les changements : seul `checkMode` compte."""
+        """Read the active mode. `modeType` does not follow changes: only `checkMode` counts."""
         data = await self._call(PATH_DETAIL, {"id": system_id})
         if not isinstance(data, dict):
-            raise ApiError(None, "détail du système absent")
+            raise ApiError(None, "missing system details")
         return HemsState(
             check_mode=_int(data.get("checkMode")),
             base_power=_int(data.get("basePower")),
@@ -175,12 +175,12 @@ class ZendureHemsApi:
         )
 
     async def set_mode(self, system_id: int, check_mode: int) -> None:
-        """Change le mode, avec la même requête que l'app."""
+        """Change the mode, with the same request as the app."""
         await self._call(PATH_SUBMIT, {"checkMode": check_mode, "id": system_id})
 
     async def set_custom_power(self, system_id: int, power: int, base_load: str) -> None:
-        """Règle la puissance de décharge du mode perso.
+        """Set the discharge power of the custom mode.
 
-        `base_load` contient les plages horaires du mode perso : l'envoyer vide les efface.
+        `base_load` holds the custom mode schedule: sending it empty erases the schedule.
         """
         await self._call(PATH_SUBMIT, {"baseLoad": base_load, "basePower": power, "id": system_id})

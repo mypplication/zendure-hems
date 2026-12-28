@@ -1,4 +1,4 @@
-"""Recherche des batteries sur le réseau local (mDNS). Écoute seulement."""
+"""Find the batteries on the local network (mDNS). Read-only."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ REQUEST_MS = 2000
 
 @dataclass(frozen=True)
 class FoundBattery:
-    """Une batterie annoncée sur le réseau."""
+    """A battery announced on the network."""
 
     host: str
     serial: str
@@ -30,19 +30,19 @@ class FoundBattery:
 
 
 def _battery(info: AsyncServiceInfo, system_id: int) -> FoundBattery | None:
-    """Garde les batteries de ce système. Le hub n'annonce pas de système."""
+    """Keep the batteries of this system. The hub does not announce any system."""
     properties = info.decoded_properties
     serial = properties.get("sn")
     hosts = info.parsed_addresses(IPVersion.V4Only)
     if properties.get("hemsId") != str(system_id) or not serial or not hosts:
         return None
-    # Nom annoncé : « Zendure-solarFlow4000MixPro-<numéro de série> ».
+    # Announced name: "Zendure-solarFlow4000MixPro-<serial number>".
     model = info.name.removesuffix(f".{SERVICE}")[len(PREFIX) :].removesuffix(f"-{serial}")
     return FoundBattery(hosts[0], serial, model[:1].upper() + model[1:])
 
 
 async def async_discover(hass: HomeAssistant, system_id: int) -> list[FoundBattery]:
-    """Cherche pendant quelques secondes les batteries du système."""
+    """Search for the batteries of the system for a few seconds."""
     zc = (await zeroconf.async_get_async_instance(hass)).zeroconf
     names: set[str] = set()
 

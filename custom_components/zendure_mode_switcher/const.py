@@ -1,10 +1,10 @@
-"""Constantes de l'intégration."""
+"""Constants of the integration."""
 
 from datetime import timedelta
 
 from .client import MODE_AUTO, MODE_CUSTOM, MODE_SELF_CONSUMPTION, MODE_TOU, MODE_ZENKI
 
-DOMAIN = "zendure_hems"
+DOMAIN = "zendure_mode_switcher"
 
 CONF_SYSTEM_ID = "system_id"
 CONF_TOKEN = "token"
@@ -15,7 +15,7 @@ CONF_SERIAL = "serial"
 
 SCAN_INTERVAL = timedelta(seconds=10)
 
-# Après un ordre, les batteries affichent le nouveau mode en quelques secondes.
+# After an order, the batteries show the new mode within a few seconds.
 CONFIRM_ATTEMPTS = 15
 CONFIRM_DELAY_S = 2
 

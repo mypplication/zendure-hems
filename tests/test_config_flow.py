@@ -1,11 +1,11 @@
-"""Ajout par l'interface."""
+"""Setup through the UI."""
 
 import pytest
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.zendure_hems.const import DOMAIN
-from custom_components.zendure_hems.discovery import FoundBattery
+from custom_components.zendure_mode_switcher.const import DOMAIN
+from custom_components.zendure_mode_switcher.discovery import FoundBattery
 
 from .conftest import BASE, BATTERIES, LEFT, RIGHT, SYSTEM
 
@@ -29,10 +29,10 @@ async def test_single_system_logs_in_once(hass, cloud):
     result = await give_hosts(hass, result, LEFT, RIGHT)
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Maison"
+    assert result["title"] == "Home"
     assert result["data"] == {
         **LOGIN_INPUT,
-        "token": "jeton-2",
+        "token": "token-2",
         "base_url": BASE,
         "system_id": SYSTEM,
         "batteries": BATTERIES,
@@ -42,7 +42,7 @@ async def test_single_system_logs_in_once(hass, cloud):
 
 
 async def test_several_systems(hass, cloud):
-    cloud.systems.append({"id": 7, "name": "Autre"})
+    cloud.systems.append({"id": 7, "name": "Other"})
     result = await start(hass)
     assert result["step_id"] == "system"
     result = await hass.config_entries.flow.async_configure(
@@ -73,10 +73,10 @@ async def test_already_configured(hass, cloud, entry):
 
 async def test_reauth(hass, cloud, entry):
     result = await entry.start_reauth_flow(hass)
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"password": "neuf"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"password": "new"})
     await hass.async_block_till_done()
     assert result["reason"] == "reauth_successful"
-    assert entry.data["password"] == "neuf"
+    assert entry.data["password"] == "new"
     assert entry.data["system_id"] == SYSTEM
 
 
@@ -105,7 +105,7 @@ async def test_reconfigure_hosts_without_cloud(hass, cloud, entry):
 
 
 def field(result):
-    """Champ des batteries : (sélecteur, valeur proposée)."""
+    """Battery field: (selector, suggested value)."""
     ((key, selector),) = result["data_schema"].schema.items()
     return selector, (key.description or {}).get("suggested_value")
 

@@ -1,0 +1,17 @@
+{
+  "domain": "zendure_mode_switcher",
+  "name": "Zendure Mode Switcher",
+  "codeowners": [
+    "@mypplication"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "zeroconf"
+  ],
+  "documentation": "https://github.com/mypplication/zendure-mode-switcher",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/mypplication/zendure-mode-switcher/issues",
+  "requirements": [],
+  "version": "0.4.0"
+}

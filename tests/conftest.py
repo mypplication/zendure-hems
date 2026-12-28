@@ -1,4 +1,4 @@
-"""Faux cloud Zendure : aucun appel réseau réel."""
+"""Fake Zendure cloud: no real network call."""
 
 import json
 
@@ -7,8 +7,8 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
 
-from custom_components.zendure_hems.const import DOMAIN
-from custom_components.zendure_hems.discovery import FoundBattery
+from custom_components.zendure_mode_switcher.const import DOMAIN
+from custom_components.zendure_mode_switcher.discovery import FoundBattery
 
 LOGIN = "https://app.zendure.tech/v2/auth/app/token"
 BASE = "https://region.example/eu/"
@@ -19,24 +19,26 @@ BATTERIES = [{"host": LEFT, "serial": "SN-1"}, {"host": RIGHT, "serial": "SN-2"}
 
 @pytest.fixture(autouse=True)
 def _custom_integrations(enable_custom_integrations, mock_async_zeroconf):
-    """Autorise l'intégration du dépôt, sans toucher au réseau."""
+    """Enable the integration of this repository, without network access."""
 
 
 @pytest.fixture(autouse=True)
 def found(monkeypatch) -> list[FoundBattery]:
-    """Batteries trouvées sur le réseau : aucune par défaut."""
+    """Batteries found on the network: none by default."""
     items: list[FoundBattery] = []
 
     async def discover(hass, system_id):
         assert system_id == SYSTEM
         return items
 
-    monkeypatch.setattr("custom_components.zendure_hems.config_flow.async_discover", discover)
+    monkeypatch.setattr(
+        "custom_components.zendure_mode_switcher.config_flow.async_discover", discover
+    )
     return items
 
 
 class FakeCloud:
-    """Garde l'état et note les requêtes."""
+    """Keeps the state and records the requests."""
 
     def __init__(self) -> None:
         self.detail = {
@@ -46,14 +48,14 @@ class FakeCloud:
             "baseLoad": "",
             "dischargeLimit": 5000,
         }
-        self.systems = [{"id": SYSTEM, "name": "Maison"}]
-        self.token = "jeton-1"
+        self.systems = [{"id": SYSTEM, "name": "Home"}]
+        self.token = "token-1"
         self.logins = 0
         self.login_code = 200
         self.submit_code = 200
         self.apply = True
         self.calls: list[tuple[str, dict]] = []
-        # Batteries : mode affiché, ou None si elle ne répond pas.
+        # Batteries: mode shown, or None if silent.
         self.modes: dict[str, int | None] = {LEFT: 10, RIGHT: 10}
         self.local_system = SYSTEM
         self.follow = True
@@ -76,7 +78,7 @@ class FakeCloud:
             self.logins += 1
             if self.login_code != 200:
                 return reply(self.login_code)
-            self.token = f"jeton-{self.logins + 1}"
+            self.token = f"token-{self.logins + 1}"
             return reply(200, {"accessToken": self.token, "serverNodeUrl": BASE})
         assert url.startswith(BASE)
         path = url.removeprefix(BASE)
@@ -130,19 +132,19 @@ def cloud(aioclient_mock) -> FakeCloud:
 
 @pytest.fixture(autouse=True)
 def _no_delay(monkeypatch):
-    monkeypatch.setattr("custom_components.zendure_hems.coordinator.CONFIRM_DELAY_S", 0)
+    monkeypatch.setattr("custom_components.zendure_mode_switcher.coordinator.CONFIRM_DELAY_S", 0)
 
 
 @pytest.fixture
 def entry(hass) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Maison",
+        title="Home",
         unique_id=str(SYSTEM),
         data={
             CONF_USERNAME: "a@example.com",
             CONF_PASSWORD: "secret",
-            "token": "jeton-1",
+            "token": "token-1",
             "base_url": BASE,
             "system_id": SYSTEM,
             "batteries": BATTERIES,

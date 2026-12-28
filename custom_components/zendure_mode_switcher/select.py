@@ -1,4 +1,4 @@
-"""Choix du mode de fonctionnement."""
+"""Operating mode selection."""
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
@@ -17,12 +17,12 @@ async def async_setup_entry(
     entry: HemsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Ajoute le sélecteur."""
+    """Add the selector."""
     async_add_entities([HemsModeSelect(entry.runtime_data)])
 
 
 class HemsModeSelect(HemsEntity, SelectEntity):
-    """Mode du système, tel que lu sur les batteries."""
+    """System mode, as read from the batteries."""
 
     _attr_options = list(MODES)
 
@@ -31,9 +31,9 @@ class HemsModeSelect(HemsEntity, SelectEntity):
 
     @property
     def current_option(self) -> str | None:
-        """Mode actif ; inconnu hors liste ou si les batteries se contredisent."""
+        """Active mode; unknown if unlisted or if the batteries disagree."""
         return NAMES.get(self.coordinator.data.mode)
 
     async def async_select_option(self, option: str) -> None:
-        """Change de mode."""
+        """Change the mode."""
         await self.coordinator.async_set_mode(MODES[option])

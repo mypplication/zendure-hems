@@ -74,5 +74,19 @@
         "name": "Code du mode"
       }
     }
+  },
+  "exceptions": {
+    "credentials_rejected": {
+      "message": "Identifiants Zendure refusés"
+    },
+    "order_failed": {
+      "message": "Ordre non confirmé par Zendure ({error})"
+    },
+    "mode_not_confirmed": {
+      "message": "Zendure a accepté le changement de mode, mais les batteries ne le confirment pas"
+    },
+    "power_not_applied": {
+      "message": "Zendure indique {actual} W au lieu de {expected} W"
+    }
   }
 }

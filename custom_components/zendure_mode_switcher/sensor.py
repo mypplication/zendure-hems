@@ -1,4 +1,4 @@
-"""Diagnostic : valeur brute du mode."""
+"""Diagnostic: raw mode value."""
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.const import EntityCategory
@@ -14,12 +14,12 @@ async def async_setup_entry(
     entry: HemsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Ajoute le capteur de diagnostic."""
+    """Add the diagnostic sensor."""
     async_add_entities([HemsRawMode(entry.runtime_data)])
 
 
 class HemsRawMode(HemsEntity, SensorEntity):
-    """Code brut du mode, avec le détail par batterie."""
+    """Raw mode code, with per-battery details."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -28,10 +28,10 @@ class HemsRawMode(HemsEntity, SensorEntity):
 
     @property
     def native_value(self) -> int | None:
-        """Code commun aux batteries."""
+        """Code shared by the batteries."""
         return self.coordinator.data.mode
 
     @property
     def extra_state_attributes(self) -> dict[str, int | None]:
-        """Code lu sur chaque batterie."""
+        """Code read from each battery."""
         return dict(self.coordinator.data.modes)

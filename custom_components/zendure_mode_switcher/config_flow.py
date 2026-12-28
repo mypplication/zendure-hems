@@ -1,4 +1,4 @@
-"""Ajout de l'intégration : compte Zendure, système, puis choix des batteries."""
+"""Setup: Zendure account, system, then battery selection."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ REAUTH_SCHEMA = vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD})
 
 
 class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Configuration par l'interface."""
+    """Configuration through the UI."""
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
@@ -45,7 +45,7 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._found: list[FoundBattery] | None = None
 
     async def _connect(self, account: str, password: str) -> dict[str, str]:
-        """Se connecte et liste les systèmes. Renvoie les erreurs du formulaire."""
+        """Sign in and list the systems. Returns the form errors."""
         api = ZendureHemsApi(async_get_clientsession(self.hass))
         try:
             session = await api.login(account, password)
@@ -56,7 +56,7 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
             return {"base": "cannot_connect" if err.code is None else "refused"}
         if not self._systems:
             return {"base": "no_system"}
-        # La session est gardée : se reconnecter peut déconnecter l'app du téléphone.
+        # The session is kept: signing in again may sign the phone app out.
         self._data = {
             CONF_USERNAME: account,
             CONF_PASSWORD: password,
@@ -66,7 +66,7 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
         return {}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Demande le compte."""
+        """Ask for the account."""
         errors: dict[str, str] = {}
         if user_input is not None:
             errors = await self._connect(user_input[CONF_USERNAME], user_input[CONF_PASSWORD])
@@ -77,7 +77,7 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="user", data_schema=USER_SCHEMA, errors=errors)
 
     async def async_step_system(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choisit le système quand le compte en a plusieurs."""
+        """Choose the system when the account has several."""
         if user_input is not None:
             return await self._select(int(user_input[CONF_SYSTEM_ID]))
         choices = {str(key): name for key, name in self._systems.items()}
@@ -93,7 +93,7 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self.async_step_batteries()
 
     async def _batteries_schema(self, system_id: int) -> vol.Schema:
-        """Propose les batteries trouvées ; une adresse peut aussi être saisie."""
+        """Suggest the batteries found; an address can also be typed."""
         if self._found is None:
             self._found = await async_discover(self.hass, system_id)
         field: TextSelector | SelectSelector = HOSTS
@@ -113,7 +113,7 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _find(
         self, hosts: list[str], system_id: int
     ) -> tuple[list[dict[str, str]], dict[str, str]]:
-        """Vérifie que chaque adresse est une batterie du système. Lecture seule."""
+        """Check that each address is a battery of the system. Read-only."""
         found: dict[str, dict[str, str]] = {}
         for host in hosts:
             battery = LocalBattery(async_get_clientsession(self.hass), host.strip())
@@ -130,7 +130,7 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_batteries(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choisit les batteries, toutes sélectionnées au départ."""
+        """Choose the batteries, all selected at first."""
         errors: dict[str, str] = {}
         system_id = self._data[CONF_SYSTEM_ID]
         if user_input is not None:
@@ -150,7 +150,7 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change les adresses des batteries, sans contacter le cloud."""
+        """Change the battery addresses without contacting the cloud."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -162,7 +162,7 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
                     entry, data_updates={CONF_BATTERIES: batteries}
                 )
         schema = await self._batteries_schema(entry.data[CONF_SYSTEM_ID])
-        # Une batterie déjà connue est proposée à sa nouvelle adresse.
+        # A known battery is suggested at its new address.
         hosts = {item.serial: item.host for item in self._found or []}
         current = {
             CONF_BATTERIES: [
@@ -176,13 +176,13 @@ class HemsConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
-        """Les identifiants ne sont plus acceptés."""
+        """The credentials are no longer accepted."""
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Redemande le mot de passe."""
+        """Ask for the password again."""
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:

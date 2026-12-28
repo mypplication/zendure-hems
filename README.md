@@ -1,92 +1,92 @@
-# Zendure HEMS pour Home Assistant
+# Zendure Mode Switcher for Home Assistant
 
-Change le **mode de fonctionnement** d'un système d'énergie Zendure depuis Home Assistant,
-comme dans l'app. Le mode est **lu en local** sur les batteries ; le cloud ne sert qu'à le changer.
-Conçu pour les installations avec Power Hub, où les commandes locales
-envoyées aux batteries sont annulées par le hub.
+**English** | [Français](README.fr.md)
 
-> **Version de test.** Vérifié en réel sur une installation (Power Hub 1P et deux SolarFlow 4000
-> Mix Pro) : passages Perso → Autoconsommation → Perso. Les autres modes et le réglage de la
-> puissance n'ont pas encore été essayés depuis cette intégration.
-> Projet non officiel, sans lien avec Zendure. L'API utilisée n'est pas documentée et peut changer.
+Changes the **operating mode** of a Zendure energy system from Home Assistant, as the app does.
+The mode is **read locally** from the batteries; the cloud is only used to change it. Designed for
+installations with a Power Hub, where the hub overrides local commands sent to the batteries.
 
-## Entités
+> **Test version.** Verified on one real installation (Power Hub 1P and two SolarFlow 4000 Mix
+> Pro): Custom → Self-consumption → Custom. The other modes and the power setting have not been
+> tried from this integration yet.
+> Unofficial project, not affiliated with Zendure. The API it uses is undocumented and may change.
 
-| Entité | Rôle |
+## Entities
+
+| Entity | Purpose |
 |---|---|
-| Mode | Auto, Autoconsommation, TOU, Perso ou ZENKI (IA) |
-| Puissance du mode perso | Dernière puissance de décharge réglée depuis HA, en W. Un réglage fait dans l'app n'est pas vu ici. La régler ne change pas le mode. |
-| Code du mode (diagnostic) | Valeur brute, avec le détail par batterie : 0, 9, 10, 11 ou 12 |
+| Mode | Auto, Self-consumption, TOU, Custom or ZENKI (AI) |
+| Custom mode power | Last discharge power set from HA, in W. A change made in the app is not seen here. Setting it does not change the mode. |
+| Mode code (diagnostic) | Raw value, with per-battery details: 0, 9, 10, 11 or 12 |
 
-- Le mode est lu toutes les 10 s sur les batteries, sans compte ni Internet.
-- Après un ordre, HA attend jusqu'à 30 s que toutes les batteries affichent le nouveau mode.
-  Sinon, l'action échoue avec un message.
-- Si les batteries se contredisent, ou si le mode n'est pas dans la liste, il s'affiche « inconnu ».
-- Rien n'est jamais écrit sur les batteries : avec un Power Hub, un ordre local ne change pas
-  le mode du système.
-- Démarrer, arrêter ou recharger l'intégration n'envoie aucun ordre.
-- Les plages horaires du mode perso réglées dans l'app sont conservées.
+- The mode is read from the batteries every 10 s, without an account or Internet access.
+- After an order, HA waits up to 30 s for every battery to show the new mode. Otherwise the action
+  fails with a message.
+- If the batteries disagree, or if the mode is not in the list, it is shown as "unknown".
+- Nothing is ever written to the batteries: with a Power Hub, a local order does not change the
+  system mode.
+- Starting, stopping or reloading the integration sends no order.
+- The custom mode schedule set in the app is kept.
+- Switching to custom mode immediately applies the last stored power: set the power first, then
+  the mode.
+- The app requires a meter for self-consumption, a configured tariff for TOU, and a meter, a tariff
+  and the home location for ZENKI. Set these up in the app before using those modes here.
 
-- Passer en mode perso applique tout de suite la dernière puissance enregistrée : régler la
-  puissance d'abord, puis le mode.
-- L'app exige un compteur pour l'autoconsommation, un tarif configuré pour le TOU,
-  et compteur, tarif et position du logement pour ZENKI. Faire ces
-  réglages dans l'app avant d'utiliser ces modes ici.
+## Account
 
-## Compte
+- **Home Assistant: the account that owns the system.** A guest account is not allowed to change
+  the mode.
+- **Phone: a guest account**, to view the system (in the app: manage the system > family members >
+  invite members).
 
-- **Home Assistant : le compte propriétaire du système.** Un compte invité n'a pas le droit de
-  changer le mode.
-- **Téléphone : un compte invité**, pour consulter le système (Gérer le système > Membres de la
-  famille > Inviter des membres).
+According to the [zendure_cloud](https://github.com/Ebenhoeh80/zendure_cloud) project, signing in
+closes the other session of the same account. You can still sign in to the app with the owner
+account to change a setting: at the next order, HA signs in again and the app is signed out.
+Reading the mode is not affected, since it is local.
 
-D'après le projet [zendure_cloud](https://github.com/Ebenhoeh80/zendure_cloud), une connexion
-ferme l'autre session du même compte. Se reconnecter dans l'app avec le compte propriétaire, pour
-changer un réglage, reste possible : au prochain ordre, HA se reconnecte et l'app est déconnectée.
-La lecture du mode n'est pas touchée, elle est locale.
-
-Le mot de passe et le jeton sont enregistrés par Home Assistant dans sa configuration, en clair,
-comme pour les autres intégrations.
+Home Assistant stores the password and the token in its configuration, in plain text, as it does
+for other integrations.
 
 ## Installation
 
-**Avec HACS :** menu > Dépôts personnalisés, ajouter `https://github.com/mypplication/zendure-hems`
-(type Intégration), puis télécharger **Zendure HEMS**.
+**With HACS:** menu > Custom repositories, add `https://github.com/mypplication/zendure-mode-switcher`
+(type Integration), then download **Zendure Mode Switcher**.
 
-**Sans HACS :** copier `custom_components/zendure_hems` dans le dossier `custom_components` de Home
-Assistant.
+**Without HACS:** copy `custom_components/zendure_mode_switcher` into the `custom_components` folder of
+Home Assistant.
 
-Redémarrer ensuite, puis ajouter **Zendure HEMS** dans Paramètres > Appareils et services. Les
-batteries du système sont cherchées sur le réseau et proposées dans une liste. S'il en manque une,
-saisir son adresse IP (pas celle du hub). Mieux vaut fixer ces adresses dans la box ; si elles
-changent, utiliser **Reconfigurer**.
-Il faut Home Assistant 2026.10 ou plus récent.
+Then restart, and add **Zendure Mode Switcher** in Settings > Devices & services. The batteries of the
+system are searched for on the network and suggested in a list. If one is missing, type its IP
+address (not the hub's). Reserving these addresses in your router is recommended; if they change,
+use **Reconfigure**.
 
-## Exemple
+Home Assistant 2026.10 or later is required.
+
+## Example
 
 ```yaml
 action: select.select_option
 target:
-  entity_id: select.maison_mode
+  entity_id: select.home_mode
 data:
-  option: self_consumption  # ou auto, tou, custom, zenki
+  option: self_consumption  # or auto, tou, custom, zenki
 ```
 
-## Vérifier l'accès sans Home Assistant
+## Check access without Home Assistant
 
-Lecture seule, aucun ordre envoyé :
+Read-only, no order is sent:
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install aiohttp && .venv/bin/python tools/lire_mode.py
+python3 -m venv .venv && .venv/bin/pip install aiohttp && .venv/bin/python tools/read_mode.py
 ```
 
-## Développement
+## Development
 
 ```bash
 pip install -r requirements-test.txt && pytest
 ```
 
-## Licence
+## License
 
-Apache 2.0. Le client et la signature des requêtes viennent de
-[Ebenhoeh80/zendure_cloud](https://github.com/Ebenhoeh80/zendure_cloud) (Apache 2.0), modifiés.
+Apache 2.0. The client and the request signature come from
+[Ebenhoeh80/zendure_cloud](https://github.com/Ebenhoeh80/zendure_cloud) (Apache 2.0), modified.

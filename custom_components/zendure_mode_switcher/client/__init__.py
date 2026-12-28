@@ -1,4 +1,4 @@
-"""Client du cloud Zendure, sans dépendance à Home Assistant."""
+"""Zendure client, independent of Home Assistant."""
 
 from .api import (
     MODE_AUTO,

@@ -1,5 +1,5 @@
 pytest-homeassistant-custom-component==0.13.375
 ruff==0.17.8
-# Version attendue par pytest-homeassistant-custom-component 0.13.375.
+# Version expected by pytest-homeassistant-custom-component 0.13.375.
 habluetooth==9.0.0
 zeroconf==0.151.5

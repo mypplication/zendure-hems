@@ -1,7 +1,7 @@
-"""Lecture du mode sur les batteries, par le réseau local. N'écrit jamais rien.
+"""Read the mode from the batteries over the local network. Never writes anything.
 
-Un ordre local (`HEMS.SetConfig`) est accepté par la batterie mais ne change pas le mode
-du système quand un Power Hub est présent : les changements passent donc par le cloud.
+A battery accepts a local order (`HEMS.SetConfig`), but it does not change the system mode
+when a Power Hub is present: changes therefore go through the cloud.
 """
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ TIMEOUT = aiohttp.ClientTimeout(total=5)
 
 
 class LocalError(Exception):
-    """Batterie injoignable ou réponse inattendue."""
+    """Battery unreachable or unexpected response."""
 
 
 @dataclass(frozen=True)
 class BatteryState:
-    """État utile de `HEMS.GetConfig`."""
+    """Useful part of `HEMS.GetConfig`."""
 
     system_id: int
     mode: int
@@ -33,7 +33,7 @@ def _int(value: Any) -> int | None:
 
 
 class LocalBattery:
-    """Une batterie SolarFlow."""
+    """A SolarFlow battery."""
 
     def __init__(self, http: aiohttp.ClientSession, host: str, serial: str = "") -> None:
         self._http = http
@@ -47,25 +47,25 @@ class LocalBattery:
             ) as response:
                 payload = json.loads(await response.read())
         except (TimeoutError, aiohttp.ClientError, ValueError) as err:
-            raise LocalError(f"{self.host} : {type(err).__name__}") from None
+            raise LocalError(f"{self.host}: {type(err).__name__}") from None
         if not isinstance(payload, dict):
-            raise LocalError(f"{self.host} : réponse inattendue")
+            raise LocalError(f"{self.host}: unexpected response")
         return payload
 
     async def identify(self) -> str:
-        """Lit le numéro de série, exigé par les autres lectures."""
+        """Read the serial number, required by the other reads."""
         serial = (await self._json("GET", "/properties/report")).get("sn")
         if not isinstance(serial, str) or not serial:
-            raise LocalError(f"{self.host} : numéro de série absent")
+            raise LocalError(f"{self.host}: missing serial number")
         self.serial = serial
         return serial
 
     async def state(self) -> BatteryState:
-        """Lit le mode. Ici c'est `modeType` qui suit l'app, et non `checkMode`."""
+        """Read the mode. Here `modeType` follows the app, not `checkMode`."""
         data = await self._json(
             "POST", "/rpc", {"sn": self.serial, "method": "HEMS.GetConfig", "params": {}}
         )
         system_id, mode = _int(data.get("hemsId")), _int(data.get("modeType"))
         if system_id is None or mode is None:
-            raise LocalError(f"{self.host} : {data.get('error') or 'mode absent'}")
+            raise LocalError(f"{self.host}: {data.get('error') or 'missing mode'}")
         return BatteryState(system_id, mode, _int(data.get("dischargeLimit")))

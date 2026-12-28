@@ -1,4 +1,4 @@
-"""Base commune des entités."""
+"""Common base of the entities."""
 
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -8,7 +8,7 @@ from .coordinator import HemsCoordinator
 
 
 class HemsEntity(CoordinatorEntity[HemsCoordinator]):
-    """Entité rattachée au système HEMS."""
+    """Entity attached to the HEMS system."""
 
     _attr_has_entity_name = True
 
