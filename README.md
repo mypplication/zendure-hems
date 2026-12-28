@@ -16,7 +16,7 @@ installations with a Power Hub, where the hub overrides local commands sent to t
 | Entity | Purpose |
 |---|---|
 | Mode | Auto, Self-consumption, TOU, Custom or ZENKI (AI) |
-| Custom mode power | Discharge power stored by Zendure, in W. Setting it does not change the mode. |
+| Custom mode power | Power stored by Zendure, in W: positive to discharge, negative to charge (also from the grid). Setting it does not change the mode. |
 | Mode code (diagnostic, disabled by default) | Raw value, with per-battery details: 0, 9, 10, 11 or 12 |
 
 - Names follow the language of HA (English or French); entity IDs are always in

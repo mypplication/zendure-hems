@@ -179,7 +179,7 @@ class ZendureHemsApi:
         await self._call(PATH_SUBMIT, {"checkMode": check_mode, "id": system_id})
 
     async def set_custom_power(self, system_id: int, power: int, base_load: str) -> None:
-        """Set the discharge power of the custom mode.
+        """Set the power of the custom mode: positive to discharge, negative to charge.
 
         `base_load` holds the custom mode schedule: sending it empty erases the schedule.
         """

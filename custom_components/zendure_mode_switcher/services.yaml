@@ -9,7 +9,7 @@ set_custom_mode:
       example: 300
       selector:
         number:
-          min: 0
+          min: -10000
           max: 10000
           unit_of_measurement: W
           mode: box

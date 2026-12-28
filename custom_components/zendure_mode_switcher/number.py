@@ -1,11 +1,10 @@
-"""Discharge power of the custom mode."""
+"""Power of the custom mode: positive to discharge, negative to charge."""
 
 from homeassistant.components.number import NumberDeviceClass, NumberMode, RestoreNumber
 from homeassistant.const import UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DEFAULT_MAX_POWER
 from .coordinator import HemsConfigEntry, HemsCoordinator
 from .entity import HemsEntity
 
@@ -31,7 +30,6 @@ class HemsCustomPower(HemsEntity, RestoreNumber):
     _attr_device_class = NumberDeviceClass.POWER
     _attr_native_unit_of_measurement = UnitOfPower.WATT
     _attr_mode = NumberMode.BOX
-    _attr_native_min_value = 0  # the effect of a negative value is unverified
     _attr_native_step = 1
 
     def __init__(self, coordinator: HemsCoordinator) -> None:
@@ -39,9 +37,14 @@ class HemsCustomPower(HemsEntity, RestoreNumber):
         self._restored: float = 0  # shown until the real value is known, never sent
 
     @property
+    def native_min_value(self) -> float:
+        """Charge limit set in the app, as a negative power."""
+        return self.coordinator.power_range[0]
+
+    @property
     def native_max_value(self) -> float:
         """Discharge limit set in the app."""
-        return self.coordinator.data.discharge_limit or DEFAULT_MAX_POWER
+        return self.coordinator.power_range[1]
 
     @property
     def native_value(self) -> float:

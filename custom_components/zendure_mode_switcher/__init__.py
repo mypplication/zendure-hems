@@ -22,7 +22,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN,
         SERVICE_SET_CUSTOM_MODE,
         entity_domain=SELECT_DOMAIN,
-        schema={vol.Required(ATTR_POWER): vol.All(vol.Coerce(int), vol.Range(min=0))},
+        schema={vol.Required(ATTR_POWER): vol.Coerce(int)},
         func="async_set_custom_mode",
     )
     return True

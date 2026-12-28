@@ -31,6 +31,7 @@ from .const import (
     CONF_TOKEN,
     CONFIRM_ATTEMPTS,
     CONFIRM_DELAY_S,
+    DEFAULT_MAX_POWER,
     DOMAIN,
     SCAN_INTERVAL,
 )
@@ -53,6 +54,7 @@ class LocalState:
 
     modes: dict[str, int | None]
     discharge_limit: int | None
+    charge_limit: int | None = None
 
     @property
     def mode(self) -> int | None:
@@ -92,7 +94,7 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
             *(battery.state() for battery in self.batteries), return_exceptions=True
         )
         modes: dict[str, int | None] = {}
-        limit = None
+        limit = charge_limit = None
         for battery, result in zip(self.batteries, results, strict=True):
             modes[battery.host] = None
             if isinstance(result, LocalError):
@@ -104,11 +106,17 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
             else:
                 modes[battery.host] = result.mode
                 limit = result.discharge_limit or limit
+                charge_limit = result.charge_limit or charge_limit
         if all(mode is None for mode in modes.values()):
             raise UpdateFailed("No battery of the system answers")
-        state = LocalState(modes, limit)
+        state = LocalState(modes, limit, charge_limit)
         self._follow_mode(state.mode)
         return state
+
+    @property
+    def power_range(self) -> tuple[int, int]:
+        """Custom mode power allowed by the system: charge (negative), then discharge."""
+        return -(self.data.charge_limit or 0), self.data.discharge_limit or DEFAULT_MAX_POWER
 
     def _follow_mode(self, mode: int | None) -> None:
         """Read the custom mode power at startup and whenever this mode becomes active."""

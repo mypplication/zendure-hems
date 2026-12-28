@@ -89,18 +89,18 @@
     "power_not_applied": {
       "message": "Zendure indique {actual} W au lieu de {expected} W"
     },
-    "power_too_high": {
-      "message": "La puissance de {power} W dépasse la limite de {limit} W du système"
+    "power_out_of_range": {
+      "message": "La puissance de {power} W sort des limites du système ({min} à {max} W)"
     }
   },
   "services": {
     "set_custom_mode": {
       "name": "Passer en mode perso",
-      "description": "Règle la puissance de décharge, puis passe en mode perso, pour ne jamais appliquer l'ancienne puissance.",
+      "description": "Règle la puissance, puis passe en mode perso, pour ne jamais appliquer l'ancienne puissance.",
       "fields": {
         "power": {
           "name": "Puissance",
-          "description": "Puissance de décharge, en W. 0 arrête la décharge."
+          "description": "En W : positive pour décharger, négative pour charger, y compris sur le réseau. 0 arrête les deux."
         }
       }
     }

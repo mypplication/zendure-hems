@@ -89,18 +89,18 @@
     "power_not_applied": {
       "message": "Zendure reports {actual} W instead of {expected} W"
     },
-    "power_too_high": {
-      "message": "The power {power} W is above the {limit} W limit of the system"
+    "power_out_of_range": {
+      "message": "The power {power} W is outside the limits of the system ({min} to {max} W)"
     }
   },
   "services": {
     "set_custom_mode": {
       "name": "Switch to custom mode",
-      "description": "Sets the discharge power, then switches to custom mode, so that the previous power is never applied.",
+      "description": "Sets the power, then switches to custom mode, so that the previous power is never applied.",
       "fields": {
         "power": {
           "name": "Power",
-          "description": "Discharge power, in W. 0 stops the discharge."
+          "description": "In W: positive to discharge, negative to charge, including from the grid. 0 stops both."
         }
       }
     }

@@ -17,7 +17,7 @@ envoyées aux batteries sont annulées par le hub.
 | Entité | Rôle |
 |---|---|
 | Mode | Auto, Autoconsommation, TOU, Perso ou ZENKI (IA) |
-| Puissance du mode perso | Puissance de décharge enregistrée par Zendure, en W. La régler ne change pas le mode. |
+| Puissance du mode perso | Puissance enregistrée par Zendure, en W : positive pour décharger, négative pour charger (y compris sur le réseau). La régler ne change pas le mode. |
 | Code du mode (diagnostic, désactivé par défaut) | Valeur brute, avec le détail par batterie : 0, 9, 10, 11 ou 12 |
 
 - Les noms suivent la langue de HA (français ou anglais) ; les identifiants sont toujours en

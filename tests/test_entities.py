@@ -152,7 +152,16 @@ async def test_power_is_restored(hass, cloud, entry):
     assert cloud.orders == []
 
 
-async def test_negative_power_is_refused(hass, cloud, entry):
+async def test_negative_power_charges(hass, cloud, entry):
+    await setup(hass, entry)
+    assert hass.states.get(POWER).attributes["min"] == -2000
+    await set_power(hass, -1500)
+    assert cloud.submits == [{"baseLoad": "", "basePower": -1500, "id": SYSTEM}]
+    assert hass.states.get(POWER).state == "-1500"
+
+
+async def test_no_charge_without_a_known_limit(hass, cloud, entry):
+    cloud.charge_limit = None
     await setup(hass, entry)
     with pytest.raises(ServiceValidationError):
         await set_power(hass, -100)
@@ -245,6 +254,14 @@ async def test_custom_mode_action_sets_power_first(hass, cloud, entry):
     assert hass.states.get(POWER).state == "250"
 
 
+async def test_custom_mode_action_charges(hass, cloud, entry):
+    await setup(hass, entry)
+    await custom_mode(hass, -1500)
+    assert [body.get("basePower") for body in cloud.submits] == [-1500, None]
+    assert hass.states.get(MODE).state == "custom"
+    assert hass.states.get(POWER).state == "-1500"
+
+
 async def test_custom_mode_action_keeps_mode_if_power_fails(hass, cloud, entry):
     await setup(hass, entry)
     cloud.apply = False
@@ -253,7 +270,7 @@ async def test_custom_mode_action_keeps_mode_if_power_fails(hass, cloud, entry):
     assert [body for body in cloud.submits if "checkMode" in body] == []
 
 
-@pytest.mark.parametrize("power", [-1, 5001])
+@pytest.mark.parametrize("power", [-2001, 5001])
 async def test_custom_mode_action_checks_the_power(hass, cloud, entry, power):
     await setup(hass, entry)
     with pytest.raises((ServiceValidationError, vol.Invalid)):

@@ -59,6 +59,7 @@ class FakeCloud:
         self.modes: dict[str, int | None] = {LEFT: 10, RIGHT: 10}
         self.local_system = SYSTEM
         self.follow = True
+        self.charge_limit: int | None = 2000
         self.local_methods: set[str] = set()
 
     @property
@@ -114,6 +115,7 @@ class FakeCloud:
             "hemsId": self.local_system,
             "modeType": self.modes[url.host],
             "checkMode": 0,
+            "chargeLimit": self.charge_limit,
             "dischargeLimit": 5000,
         }
         return AiohttpClientMockResponse(method, url, json=content)
