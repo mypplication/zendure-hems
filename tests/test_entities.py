@@ -10,9 +10,9 @@ from custom_components.zendure_mode_switcher.sensor import HemsRawMode
 
 from .conftest import LEFT, RIGHT, SYSTEM
 
-MODE = "select.home_mode"
-POWER = "number.home_custom_mode_power"
-CODE = "sensor.home_mode_code"
+MODE = "select.hems_mode_home"
+POWER = "number.hems_custom_mode_power_home"
+CODE = "sensor.hems_mode_code_home"
 
 
 @pytest.fixture(autouse=True)

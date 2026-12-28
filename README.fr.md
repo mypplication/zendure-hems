@@ -21,7 +21,7 @@ envoyées aux batteries sont annulées par le hub.
 | Code du mode (diagnostic, désactivé par défaut) | Valeur brute, avec le détail par batterie : 0, 9, 10, 11 ou 12 |
 
 - Les noms suivent la langue de HA (français ou anglais) ; les identifiants sont toujours en
-  anglais, par exemple `number.maison_custom_mode_power`.
+  anglais et finissent par le nom du système, par exemple `number.hems_custom_mode_power_maison`.
 - Le mode est lu toutes les 10 s sur les batteries, sans compte ni Internet.
 - Après un ordre, HA attend jusqu'à 30 s que toutes les batteries affichent le nouveau mode.
   Sinon, l'action échoue avec un message.
@@ -71,7 +71,7 @@ Il faut Home Assistant 2026.10 ou plus récent.
 ```yaml
 action: select.select_option
 target:
-  entity_id: select.maison_mode
+  entity_id: select.hems_mode_maison
 data:
   option: self_consumption  # ou auto, tou, custom, zenki
 ```

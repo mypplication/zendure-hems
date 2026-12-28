@@ -18,7 +18,7 @@ class HemsEntity(CoordinatorEntity[HemsCoordinator]):
         self._attr_translation_key = key
         # Same English ID whatever the language of HA; the displayed name is translated.
         domain, name = entity_id.split(".")
-        self.entity_id = f"{domain}.{slugify(coordinator.config_entry.title)}_{name}"
+        self.entity_id = f"{domain}.hems_{name}_{slugify(coordinator.config_entry.title)}"
         self._attr_unique_id = f"{coordinator.system_id}_{key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, str(coordinator.system_id))},
