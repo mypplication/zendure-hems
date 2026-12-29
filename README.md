@@ -19,6 +19,7 @@ installations with a Power Hub, where the hub overrides local commands sent to t
 | Custom mode power | Power stored by Zendure, in W: positive to discharge, negative to charge (also from the grid). Setting it does not change the mode. |
 | Minimum / maximum charge level | Reserve (5 to 50 %) and level not to exceed (70 to 100 %) |
 | Maximum charge / discharge power | Limits of the system, in W, from 600 W |
+| Last order (diagnostic) | Success or Failed; attributes: order, value, time and cause. Kept over restarts. |
 | Mode code (diagnostic, disabled by default) | Raw value, with per-battery details: 0, 9, 10, 11 or 12 |
 
 - Names follow the language of HA (English or French); entity IDs are always in

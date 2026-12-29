@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .client import (
     MODE_CUSTOM,
@@ -39,6 +41,7 @@ from .const import (
     LIMITS,
     MAX_SOC,
     MIN_SOC,
+    MODES,
     SCAN_INTERVAL,
 )
 
@@ -52,6 +55,17 @@ def _error(key: str, **placeholders: str) -> HomeAssistantError:
     return HomeAssistantError(
         translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders
     )
+
+
+@dataclass(frozen=True)
+class LastOrder:
+    """Result of the last order; `error` is None if it succeeded."""
+
+    order: str
+    value: str | int
+    time: str
+    error: str | None = None
+    message: str | None = None
 
 
 @dataclass(frozen=True)
@@ -92,6 +106,7 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
         ]
         self.api = ZendureHemsApi(http, Session(entry.data[CONF_TOKEN], entry.data[CONF_BASE_URL]))
         self._order_lock = asyncio.Lock()
+        self.last_order: LastOrder | None = None
         # Custom mode power stored by Zendure, None until it is read.
         self.custom_power: int | None = None
         self._power_requested = False
@@ -181,19 +196,50 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
         except ApiError as err:
             raise _error("order_failed", error=str(err)) from err
 
+    @asynccontextmanager
+    async def _order(self, order: str, value: str | int) -> AsyncIterator[None]:
+        """Run one order at a time and keep its result."""
+        async with self._order_lock:
+            error = message = None
+            try:
+                yield
+            except Exception as err:
+                error = getattr(err, "translation_key", None) or type(err).__name__
+                message = str(err)
+                raise
+            finally:
+                # A cancelled order has no known result: the previous one is kept.
+                cancelling = (task := asyncio.current_task()) is not None and task.cancelling()
+                if not cancelling:
+                    now = dt_util.now().isoformat(timespec="seconds")
+                    self.last_order = LastOrder(order, value, now, error, message)
+                    self.async_update_listeners()
+
     async def async_set_mode(self, mode: int) -> None:
         """Change the mode through the cloud, then wait for the batteries to show it."""
-        async with self._order_lock:
+        name = next((key for key, code in MODES.items() if code == mode), mode)
+        async with self._order("mode", name):
             await self._send_mode(mode)
 
     async def async_set_custom_power(self, power: int) -> None:
         """Set the custom mode power, without changing the mode."""
-        async with self._order_lock:
+        async with self._order("custom_power", power):
             await self._send_power(power)
 
     async def async_set_custom_mode(self, power: int) -> None:
         """Set the power, then switch to custom mode: the previous power is never applied."""
-        async with self._order_lock:
+        async with self._order("custom_mode", power):
+            low, high = self.power_range
+            if not low <= power <= high:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="power_out_of_range",
+                    translation_placeholders={
+                        "power": str(power),
+                        "min": str(low),
+                        "max": str(high),
+                    },
+                )
             await self._send_power(power)
             await self._send_mode(MODE_CUSTOM)
 
@@ -220,7 +266,7 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
 
     async def async_set_limit(self, name: str, value: int) -> None:
         """Change one limit. The app sends them in pairs: the other one is read just before."""
-        async with self._order_lock:
+        async with self._order(name, value // 10 if name in (MIN_SOC, MAX_SOC) else value):
             before = await self._cloud(lambda: self.api.state(self.system_id))
             pair = (
                 (MIN_SOC, MAX_SOC)

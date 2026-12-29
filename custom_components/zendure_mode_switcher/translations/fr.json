@@ -85,6 +85,13 @@
     "sensor": {
       "mode_code": {
         "name": "Code du mode"
+      },
+      "last_order": {
+        "name": "Dernier ordre",
+        "state": {
+          "success": "Réussi",
+          "failed": "Échoué"
+        }
       }
     }
   },

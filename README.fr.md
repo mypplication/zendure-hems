@@ -20,6 +20,7 @@ envoyées aux batteries sont annulées par le hub.
 | Puissance du mode perso | Puissance enregistrée par Zendure, en W : positive pour décharger, négative pour charger (y compris sur le réseau). La régler ne change pas le mode. |
 | Niveau de charge minimal / maximal | Réserve (5 à 50 %) et niveau à ne pas dépasser (70 à 100 %) |
 | Puissance de charge / de décharge maximale | Limites du système, en W, à partir de 600 W |
+| Dernier ordre (diagnostic) | Réussi ou Échoué, avec en attributs l'ordre, la valeur, l'heure et la cause. Conservé au redémarrage. |
 | Code du mode (diagnostic, désactivé par défaut) | Valeur brute, avec le détail par batterie : 0, 9, 10, 11 ou 12 |
 
 - Les noms suivent la langue de HA (français ou anglais) ; les identifiants sont toujours en
@@ -65,7 +66,7 @@ comme pour les autres intégrations.
 
 ## Installation
 
-**Avec HACS :** menu > Dépôts personnalisés, ajouter `https://github.com/mypplication/zendure-hems`
+**Avec HACS :** menu > Dépôts personnalisés, ajouter `https://github.com/mypplication/zendure-mode-switcher`
 (type Intégration), puis télécharger **Zendure HEMS**.
 
 **Sans HACS :** copier `custom_components/zendure_hems` dans le dossier `custom_components` de Home
