@@ -3,6 +3,7 @@
 from homeassistant.helpers import entity_registry as er
 
 from .test_entities import CODE, MODE, POWER, setup
+from .test_limits import CHARGE, DISCHARGE, MAX, MIN
 
 
 async def test_default_state(hass, cloud, entry):
@@ -20,4 +21,4 @@ async def test_french_names_keep_english_ids(hass, cloud, entry):
         item.entity_id
         for item in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     }
-    assert ids == {MODE, POWER, CODE}
+    assert ids == {MODE, POWER, CODE, MIN, MAX, CHARGE, DISCHARGE}

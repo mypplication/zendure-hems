@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
@@ -24,6 +24,7 @@ from .client import (
     ZendureHemsApi,
 )
 from .const import (
+    CHARGE_LIMIT,
     CONF_BASE_URL,
     CONF_BATTERIES,
     CONF_SERIAL,
@@ -32,7 +33,12 @@ from .const import (
     CONFIRM_ATTEMPTS,
     CONFIRM_DELAY_S,
     DEFAULT_MAX_POWER,
+    DISCHARGE_LIMIT,
     DOMAIN,
+    LIMIT_CONFIRM_ATTEMPTS,
+    LIMITS,
+    MAX_SOC,
+    MIN_SOC,
     SCAN_INTERVAL,
 )
 
@@ -55,6 +61,8 @@ class LocalState:
     modes: dict[str, int | None]
     discharge_limit: int | None
     charge_limit: int | None = None
+    # Limits on which the answering batteries agree.
+    limits: dict[str, int] = field(default_factory=dict)
 
     @property
     def mode(self) -> int | None:
@@ -95,6 +103,7 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
         )
         modes: dict[str, int | None] = {}
         limit = charge_limit = None
+        seen: dict[str, set[int | None]] = {name: set() for name in LIMITS}
         for battery, result in zip(self.batteries, results, strict=True):
             modes[battery.host] = None
             if isinstance(result, LocalError):
@@ -107,9 +116,16 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
                 modes[battery.host] = result.mode
                 limit = result.discharge_limit or limit
                 charge_limit = result.charge_limit or charge_limit
+                for name in LIMITS:
+                    seen[name].add(getattr(result, name))
         if all(mode is None for mode in modes.values()):
             raise UpdateFailed("No battery of the system answers")
-        state = LocalState(modes, limit, charge_limit)
+        limits = {
+            name: value
+            for name, values in seen.items()
+            if len(values) == 1 and (value := next(iter(values))) is not None
+        }
+        state = LocalState(modes, limit, charge_limit, limits)
         self._follow_mode(state.mode)
         return state
 
@@ -201,3 +217,35 @@ class HemsCoordinator(DataUpdateCoordinator[LocalState]):
         self._set_known_power(after.base_power)
         if after.base_power != power:
             raise _error("power_not_applied", actual=str(after.base_power), expected=str(power))
+
+    async def async_set_limit(self, name: str, value: int) -> None:
+        """Change one limit. The app sends them in pairs: the other one is read just before."""
+        async with self._order_lock:
+            before = await self._cloud(lambda: self.api.state(self.system_id))
+            pair = (
+                (MIN_SOC, MAX_SOC)
+                if name in (MIN_SOC, MAX_SOC)
+                else (CHARGE_LIMIT, DISCHARGE_LIMIT)
+            )
+            wanted = {key: getattr(before, key) for key in pair} | {name: value}
+            if None in wanted.values():
+                raise _error("limits_unknown")
+            first, second = (wanted[key] for key in pair)
+            if name in (MIN_SOC, MAX_SOC):
+                reserve = before.backup_reserve
+                if reserve is not None and not first <= reserve <= second:
+                    raise _error("backup_reserve", reserve=f"{reserve / 10:g}")
+                await self._cloud(lambda: self.api.set_soc_limits(self.system_id, first, second))
+            else:
+                await self._cloud(lambda: self.api.set_power_limits(self.system_id, first, second))
+            after = await self._cloud(lambda: self.api.state(self.system_id))
+            if any(getattr(after, key) != wanted[key] for key in pair):
+                raise _error("limit_not_applied")
+            # Accepted: give the batteries a moment to show it, the next polls will follow anyway.
+            for attempt in range(LIMIT_CONFIRM_ATTEMPTS):
+                if attempt:
+                    await asyncio.sleep(CONFIRM_DELAY_S)
+                await self.async_refresh()
+                if self.last_update_success and self.data.limits.get(name) == value:
+                    return
+            _LOGGER.debug("The batteries do not show the new %s yet", name)

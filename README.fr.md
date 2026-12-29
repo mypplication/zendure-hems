@@ -18,6 +18,8 @@ envoyées aux batteries sont annulées par le hub.
 |---|---|
 | Mode | Auto, Autoconsommation, TOU, Perso ou ZENKI (IA) |
 | Puissance du mode perso | Puissance enregistrée par Zendure, en W : positive pour décharger, négative pour charger (y compris sur le réseau). La régler ne change pas le mode. |
+| Niveau de charge minimal / maximal | Réserve (5 à 50 %) et niveau à ne pas dépasser (70 à 100 %) |
+| Puissance de charge / de décharge maximale | Limites du système, en W, à partir de 600 W |
 | Code du mode (diagnostic, désactivé par défaut) | Valeur brute, avec le détail par batterie : 0, 9, 10, 11 ou 12 |
 
 - Les noms suivent la langue de HA (français ou anglais) ; les identifiants sont toujours en
@@ -32,6 +34,12 @@ envoyées aux batteries sont annulées par le hub.
 - Si les batteries se contredisent, ou si le mode n'est pas dans la liste, il s'affiche « inconnu ».
 - Rien n'est jamais écrit sur les batteries : avec un Power Hub, un ordre local ne change pas
   le mode du système.
+- Les quatre limites sont lues sur les batteries et changées par le cloud, comme dans l'app.
+- **Un niveau minimal au-dessus de la charge actuelle fait charger les batteries tout de suite, à
+  forte puissance, sur le réseau** (4000 W mesurés).
+- Les puissances maximales ne peuvent pas dépasser la plus haute limite déjà vue par HA : au-delà
+  d'un seuil propre au pays, l'app fait signer un accord de sécurité. Pour aller plus haut, régler
+  d'abord la limite dans l'app.
 - Démarrer, arrêter ou recharger l'intégration n'envoie aucun ordre.
 - Les plages horaires du mode perso réglées dans l'app sont conservées.
 - Passer en mode perso applique tout de suite la dernière puissance enregistrée : régler la

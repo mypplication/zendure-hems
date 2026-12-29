@@ -67,7 +67,11 @@ class HemsState:
     check_mode: int | None
     base_power: int | None
     base_load: str
-    discharge_limit: int | None
+    charge_limit: int | None = None  # W
+    discharge_limit: int | None = None  # W
+    min_soc: int | None = None  # tenths of a percent
+    max_soc: int | None = None  # tenths of a percent
+    backup_reserve: int | None = None  # tenths of a percent, None when it is off
 
 
 def _int(value: Any) -> int | None:
@@ -171,7 +175,13 @@ class ZendureHemsApi:
             check_mode=_int(data.get("checkMode")),
             base_power=_int(data.get("basePower")),
             base_load=str(data.get("baseLoad") or ""),
+            charge_limit=_int(data.get("chargeLimit")),
             discharge_limit=_int(data.get("dischargeLimit")),
+            min_soc=_int(data.get("minSoc")),
+            max_soc=_int(data.get("socSet")),
+            backup_reserve=(_int(data.get("psReserve")) or None)
+            if _int(data.get("psSwitch")) == 1
+            else None,
         )
 
     async def set_mode(self, system_id: int, check_mode: int) -> None:
@@ -184,3 +194,13 @@ class ZendureHemsApi:
         `base_load` holds the custom mode schedule: sending it empty erases the schedule.
         """
         await self._call(PATH_SUBMIT, {"baseLoad": base_load, "basePower": power, "id": system_id})
+
+    async def set_soc_limits(self, system_id: int, min_soc: int, max_soc: int) -> None:
+        """Set the charge levels, in tenths of a percent. The app always sends both."""
+        await self._call(PATH_SUBMIT, {"id": system_id, "minSoc": min_soc, "socSet": max_soc})
+
+    async def set_power_limits(self, system_id: int, charge: int, discharge: int) -> None:
+        """Set the maximum powers, in W. The app always sends both."""
+        await self._call(
+            PATH_SUBMIT, {"chargeLimit": charge, "dischargeLimit": discharge, "id": system_id}
+        )

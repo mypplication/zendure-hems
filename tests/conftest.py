@@ -46,7 +46,12 @@ class FakeCloud:
             "modeType": 10,
             "basePower": 100,
             "baseLoad": "",
+            "chargeLimit": 2000,
             "dischargeLimit": 5000,
+            "minSoc": 200,
+            "socSet": 920,
+            "psSwitch": 0,
+            "psReserve": 0,
         }
         self.systems = [{"id": SYSTEM, "name": "Home"}]
         self.token = "token-1"
@@ -115,8 +120,10 @@ class FakeCloud:
             "hemsId": self.local_system,
             "modeType": self.modes[url.host],
             "checkMode": 0,
-            "chargeLimit": self.charge_limit,
-            "dischargeLimit": 5000,
+            "chargeLimit": self.charge_limit and self.detail["chargeLimit"],
+            "dischargeLimit": self.detail["dischargeLimit"],
+            "minSoc": self.detail["minSoc"],
+            "maxSoc": self.detail["socSet"],
         }
         return AiohttpClientMockResponse(method, url, json=content)
 

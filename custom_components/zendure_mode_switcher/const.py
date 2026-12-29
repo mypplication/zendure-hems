@@ -22,7 +22,18 @@ SCAN_INTERVAL = timedelta(seconds=10)
 CONFIRM_ATTEMPTS = 15
 CONFIRM_DELAY_S = 2
 
+LIMIT_CONFIRM_ATTEMPTS = 5
+
 DEFAULT_MAX_POWER = 800
+
+# Limits of the system, named as in `HemsState` and `BatteryState`. Ranges of app 7.3.0.
+MIN_SOC = "min_soc"
+MAX_SOC = "max_soc"
+CHARGE_LIMIT = "charge_limit"
+DISCHARGE_LIMIT = "discharge_limit"
+LIMITS = (MIN_SOC, MAX_SOC, CHARGE_LIMIT, DISCHARGE_LIMIT)
+SOC_RANGES = {MIN_SOC: (5, 50), MAX_SOC: (70, 100)}
+MIN_POWER_LIMIT = 600
 
 MODES = {
     "auto": MODE_AUTO,

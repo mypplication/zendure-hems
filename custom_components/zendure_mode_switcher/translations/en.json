@@ -68,6 +68,18 @@
     "number": {
       "custom_power": {
         "name": "Custom mode power"
+      },
+      "min_soc": {
+        "name": "Minimum charge level"
+      },
+      "max_soc": {
+        "name": "Maximum charge level"
+      },
+      "charge_limit": {
+        "name": "Maximum charge power"
+      },
+      "discharge_limit": {
+        "name": "Maximum discharge power"
       }
     },
     "sensor": {
@@ -91,6 +103,15 @@
     },
     "power_out_of_range": {
       "message": "The power {power} W is outside the limits of the system ({min} to {max} W)"
+    },
+    "limits_unknown": {
+      "message": "Zendure does not give the current limits: nothing was changed"
+    },
+    "backup_reserve": {
+      "message": "The backup reserve ({reserve} %) must stay between the minimum and maximum charge levels"
+    },
+    "limit_not_applied": {
+      "message": "Zendure accepted the order but does not show the new limit"
     }
   },
   "services": {

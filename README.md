@@ -17,6 +17,8 @@ installations with a Power Hub, where the hub overrides local commands sent to t
 |---|---|
 | Mode | Auto, Self-consumption, TOU, Custom or ZENKI (AI) |
 | Custom mode power | Power stored by Zendure, in W: positive to discharge, negative to charge (also from the grid). Setting it does not change the mode. |
+| Minimum / maximum charge level | Reserve (5 to 50 %) and level not to exceed (70 to 100 %) |
+| Maximum charge / discharge power | Limits of the system, in W, from 600 W |
 | Mode code (diagnostic, disabled by default) | Raw value, with per-battery details: 0, 9, 10, 11 or 12 |
 
 - Names follow the language of HA (English or French); entity IDs are always in
@@ -30,6 +32,12 @@ installations with a Power Hub, where the hub overrides local commands sent to t
 - If the batteries disagree, or if the mode is not in the list, it is shown as "unknown".
 - Nothing is ever written to the batteries: with a Power Hub, a local order does not change the
   system mode.
+- The four limits are read from the batteries and changed through the cloud, as the app does.
+- **A minimum level above the current charge makes the batteries charge at once, at high power, from
+  the grid** (4000 W measured).
+- The maximum powers cannot exceed the highest limit HA has already seen: above a threshold that
+  depends on the country, the app asks for a signed safety agreement. To go higher, set the limit in
+  the app first.
 - Starting, stopping or reloading the integration sends no order.
 - The custom mode schedule set in the app is kept.
 - Switching to custom mode immediately applies the last stored power: set the power first, then

@@ -27,6 +27,8 @@ class BatteryState:
     mode: int
     discharge_limit: int | None
     charge_limit: int | None = None
+    min_soc: int | None = None  # tenths of a percent
+    max_soc: int | None = None  # tenths of a percent
 
 
 def _int(value: Any) -> int | None:
@@ -70,5 +72,10 @@ class LocalBattery:
         if system_id is None or mode is None:
             raise LocalError(f"{self.host}: {data.get('error') or 'missing mode'}")
         return BatteryState(
-            system_id, mode, _int(data.get("dischargeLimit")), _int(data.get("chargeLimit"))
+            system_id,
+            mode,
+            _int(data.get("dischargeLimit")),
+            _int(data.get("chargeLimit")),
+            _int(data.get("minSoc")),
+            _int(data.get("maxSoc")),
         )
